@@ -312,8 +312,9 @@ textarea:focus {
 #toast-container {
     position: fixed;
     top: 100px;
-    left: 15%;
-    transform: translateX(-25%);
+    left: 0;
+    right: 0;
+    margin: auto;
     z-index: 2147483647;
     width: auto;
     max-width: 360px;

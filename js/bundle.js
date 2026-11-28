@@ -3370,8 +3370,6 @@ class App {
             container.id = 'toast-container';
             container.style.setProperty('position', 'fixed');
             container.style.setProperty('top', '100px');
-            container.style.setProperty('left', '50%');
-            container.style.setProperty('transform', 'translateX(-50%)');
             container.style.setProperty('z-index', '2147483647');
             container.style.setProperty('display', 'flex');
             container.style.setProperty('flex-direction', 'column');
