@@ -2546,20 +2546,6 @@ const Views = {
                     </button>
                 </form>
 
-                <!-- Accesso Rapido Fabio Sandrini -->
-                <div class="fast-access-section">
-                    <button type="button" class="fast-access-btn" onclick="app.handleFastLogin('bubibs@gmail.com', 'Brescia1-')">
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            <i class="ph ph-user-check" style="font-size:1.2rem;"></i>
-                            <span>Accesso Rapido Fabio Sandrini</span>
-                        </div>
-                        <i class="ph ph-arrow-right"></i>
-                    </button>
-                    <div style="font-size:0.75rem; color:var(--text-muted); text-align:center;">
-                        (Account: <strong>bubibs@gmail.com</strong>)
-                    </div>
-                </div>
-
                 <div style="text-align:center; margin-top:22px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08);">
                     <span style="font-size:0.85rem; color:var(--text-muted);">Non hai ancora un account?</span><br>
                     <button type="button" class="btn btn-sm" style="background:none; border:none; color:var(--primary); font-size:0.9rem; font-weight:600; text-decoration:underline; cursor:pointer; padding:6px; margin-top:4px;" onclick="app.navigate('register')">
@@ -3356,8 +3342,6 @@ class App {
             container.id = 'toast-container';
             container.style.setProperty('position', 'fixed');
             container.style.setProperty('top', '100px');
-            container.style.setProperty('left', '0');
-            container.style.setProperty('right', '0');
             container.style.setProperty('z-index', '2147483647');
             container.style.setProperty('display', 'flex');
             container.style.setProperty('flex-direction', 'column');
@@ -3365,8 +3349,6 @@ class App {
             container.style.setProperty('gap', '8px');
             container.style.setProperty('pointer-events', 'none');
             container.style.setProperty('padding', '12px');
-            container.style.setProperty('margin', '0');
-            container.style.setProperty('overflow', 'visible');
             document.body.appendChild(container);
         }
         const toast = document.createElement('div');

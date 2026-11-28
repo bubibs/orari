@@ -311,12 +311,13 @@ textarea:focus {
 /* Toast */
 #toast-container {
     position: fixed;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 100;
+    top: 100px;
+    left: 0;
+    right: 0;
+    z-index: 2147483647;
     width: 90%;
     max-width: 400px;
+    margin: auto;
 }
 
 .toast {
