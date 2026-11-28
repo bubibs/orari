@@ -15,6 +15,9 @@ export const Store = {
     getUserKey(key) {
         if (key === this.KEYS.DAILY_QUOTE) return key;
 
+        // I contatti sono condivisi da tutti gli utenti (stesso key per tutti)
+        if (key === this.KEYS.CONTACTS) return key;
+
         const user = window.Auth ? window.Auth.getCurrentUser() : null;
         if (!user || user.isPrimary) {
             return key; // Chiavi originali per Fabio Sandrini
