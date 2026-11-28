@@ -15,14 +15,18 @@ export const Store = {
     getUserKey(key) {
         if (key === this.KEYS.DAILY_QUOTE) return key;
 
-        // Impostazioni condivise da tutti gli utenti (stesso key per tutti)
-        // Così tutti usano i valori di default dell'amministratore per allowance/taxRate
-        if (key === this.KEYS.SETTINGS) return key;
-
-        // I contatti sono condivisi da tutti gli utenti (stesso key per tutti)
-        if (key === this.KEYS.CONTACTS) return key;
-
         const user = window.Auth ? window.Auth.getCurrentUser() : null;
+
+        // Chiavi originali per l'utente primario (Fabio Sandrini)
+        // Garantisce il recupero immediato di tutti i dati storici e cloud già memorizzati
+        if (!user || user.isPrimary) {
+            return key;
+        }
+
+        // Per tutti gli altri utenti: chiave user-specific con il loro ID
+        // Es. tecnosistem_settings_user_abc
+        return `${key}_${user.id}`;
+    },
         if (!user || user.isPrimary) {
             return key; // Chiavi originali per Fabio Sandrini
         }
