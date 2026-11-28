@@ -327,24 +327,6 @@ const Views = {
                     </div>
 
                     <div class="form-group">
-                        <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Username</label>
-                        <input type="text" id="reg-username" required placeholder="es. mario.rossi" autocomplete="username" style="font-size:1rem; padding:12px;">
-                    </div>
-
-                    <div class="form-group">
-                        <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Email (opzionale)</label>
-                        <input type="email" id="reg-email" placeholder="mario@tecnosistem.com" autocomplete="email" style="font-size:1rem; padding:12px;">
-                    </div>
-
-                                        <div class="form-group">
-                        <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Numero di Cellulare (WhatsApp)</label>
-                        <input type="tel" id="reg-phone" placeholder="es. 3331234567" autocomplete="tel" style="font-size:1rem; padding:12px;">
-                        <small style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:3px;">
-                            📱 Utilizzato per inviarti il codice temporaneo di sicurezza se dimentichi la password.
-                        </small>
-                    </div>
-
-                    <div class="form-group">
                         <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Password</label>
                         <div class="input-password-wrapper">
                             <input type="password" id="reg-password" required placeholder="Scegli una password" autocomplete="new-password" style="font-size:1rem; padding:12px;">
@@ -483,12 +465,16 @@ class App {
     async handleRegisterSubmit(event) {
         event.preventDefault();
         const name = document.getElementById('reg-name')?.value;
-        const username = document.getElementById('reg-username')?.value;
-        const email = document.getElementById('reg-email')?.value;
-        const phone = document.getElementById('reg-phone')?.value;
         const password = document.getElementById('reg-password')?.value;
 
-        const res = await Auth.register({ name, username, email, phone, password });
+        // Genera automaticamente username e email dal nome
+        const nameParts = (name || '').trim().toLowerCase().split(/\s+/);
+        const username = nameParts.length > 1
+            ? `${nameParts[0]}.${nameParts.slice(-1)[0]}`
+            : nameParts[0] || `user_${Date.now()}`;
+        const email = `${username}@tecnosistem.com`;
+
+        const res = await Auth.register({ name, username, email, password });
         if (!res.success) {
             this.showToast(res.error, 'error');
             return;
