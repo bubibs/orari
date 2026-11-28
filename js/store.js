@@ -258,15 +258,10 @@ export const Store = {
             }
         }
 
-        // 2. Contacts (Merge by ID, filtrati per utente se non primario)
+        // 2. Contacts (Merge by ID, condivisi per tutti gli utenti)
         if (cloudData.contacts) {
             let contactsList = cloudData.contacts;
-            if (!isPrimary && user) {
-                // Per gli altri utenti: prendi solo i contatti salvati con il loro userId
-                contactsList = contactsList.filter(c => 
-                    c.userid && String(c.userid) === String(user.id)
-                );
-            }
+            // I contatti sono condivisi tra tutti gli utenti
 
             const local = this.getContacts();
             const cloud = contactsList.map(c => ({
@@ -356,19 +351,20 @@ export const Store = {
     },
 
     addContact(contact) {
-        const user = (window.Auth || {}).getCurrentUser();
-        if (user) {
-            contact.userId = user.id;
-        }
         const contacts = this.getContacts();
         contact.id = Date.now().toString();
+        // Assegna userId solo per l'utente primario, gli altri utenti hanno userId vuoto (contatti condivisi)
+        const user = (window.Auth || {}).getCurrentUser();
+        if (user && user.isPrimary) {
+            contact.userId = user.id;
+        }
         contacts.push(contact);
         this.set(this.KEYS.CONTACTS, contacts);
     },
 
     updateContact(updatedContact) {
         const user = (window.Auth || {}).getCurrentUser();
-        if (user && !updatedContact.userId) {
+        if (user && user.isPrimary && !updatedContact.userId) {
             updatedContact.userId = user.id;
         }
         const contacts = this.getContacts().map(c => c.id === updatedContact.id ? updatedContact : c);

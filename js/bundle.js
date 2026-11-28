@@ -1316,11 +1316,20 @@ const Store = {
     addContact(contact) {
         const contacts = this.getContacts();
         contact.id = Date.now().toString();
+        // Assegna userId solo per l'utente primario, gli altri utenti hanno userId vuoto (contatti condivisi)
+        const user = (window.Auth || {}).getCurrentUser();
+        if (user && user.isPrimary) {
+            contact.userId = user.id;
+        }
         contacts.push(contact);
         this.set(this.KEYS.CONTACTS, contacts);
     },
 
     updateContact(updatedContact) {
+        const user = (window.Auth || {}).getCurrentUser();
+        if (user && user.isPrimary && !updatedContact.userId) {
+            updatedContact.userId = user.id;
+        }
         const contacts = this.getContacts().map(c => c.id === updatedContact.id ? updatedContact : c);
         this.set(this.KEYS.CONTACTS, contacts);
     },
