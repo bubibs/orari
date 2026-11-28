@@ -2135,8 +2135,14 @@ ${emailBody}`
             irpef = (2333 * 0.23) + ((4166 - 2333) * 0.35) + ((taxable - 4166) * 0.43);
         }
 
-        // Deductions
-        const deductions = Math.max(0, 150 - Math.max(0, (taxable - 2000) * 0.05));
+        // Deductions: 150€ max personal allowance, phased out as taxable increases above 2000€
+        // Full 150€ deduction for taxable <= 2000€, then phases out 5% per euro above 2000€
+        let deductions;
+        if (taxable <= 2000) {
+            deductions = 150;
+        } else {
+            deductions = Math.max(0, 150 - ((taxable - 2000) * 0.05));
+        }
         const addizionali = taxable * 0.02;
         const netto = taxable - irpef - addizionali + deductions;
 
