@@ -4382,11 +4382,11 @@ ${emailBody}`
         }
 
         // Deductions: 150€ max personal allowance, phased out as taxable increases above 2000€
-        // Full 150€ deduction for taxable <= 2000€, then phases out 5% per euro above 2000€
-        let deductions;
-        if (taxable <= 2000) {
+        // Only apply deduction when there's actual taxable income (not when lordo = 0)
+        let deductions = 0;
+        if (taxable > 0 && taxable <= 2000) {
             deductions = 150;
-        } else {
+        } else if (taxable > 2000) {
             deductions = Math.max(0, 150 - ((taxable - 2000) * 0.05));
         }
         const addizionali = taxable * 0.02;
