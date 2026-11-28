@@ -276,8 +276,8 @@ const Views = {
 
                 <form onsubmit="app.handleLoginSubmit(event)">
                     <div class="form-group">
-                        <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Username o Email</label>
-                        <input type="text" id="login-identifier" required placeholder="es. nome.cognome o email" autocomplete="username" style="font-size:1rem; padding:12px;">
+                        <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Username</label>
+                        <input type="text" id="login-identifier" required placeholder="es. nome.cognome" autocomplete="username" style="font-size:1rem; padding:12px;">
                         <small style="font-size:0.75rem; color:var(--text-muted); margin-top:4px; display:block;">Lo username va in minuscolo</small>
                     </div>
 
@@ -489,11 +489,16 @@ class App {
 
     async handleRegisterSubmit(event) {
         event.preventDefault();
-        const name = document.getElementById('reg-name')?.value;
+        let name = document.getElementById('reg-name')?.value;
         const password = document.getElementById('reg-password')?.value;
 
+        // Capitalizza il nome: prima lettera maiuscola di ogni parola
+        if (name) {
+            name = name.trim().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+        }
+
         // Genera automaticamente username e email dal nome
-        const nameParts = (name || '').trim().toLowerCase().split(/\s+/);
+        const nameParts = name.toLowerCase().split(/\s+/);
         const username = nameParts.length > 1
             ? `${nameParts[0]}.${nameParts.slice(-1)[0]}`
             : nameParts[0] || `user_${Date.now()}`;
@@ -1106,6 +1111,8 @@ class App {
             container.id = 'toast-container';
             container.style.setProperty('position', 'fixed');
             container.style.setProperty('top', '100px');
+            container.style.setProperty('left', '50%');
+            container.style.setProperty('transform', 'translateX(-50%)');
             container.style.setProperty('z-index', '2147483647');
             container.style.setProperty('display', 'flex');
             container.style.setProperty('flex-direction', 'column');
