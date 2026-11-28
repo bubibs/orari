@@ -15,6 +15,10 @@ export const Store = {
     getUserKey(key) {
         if (key === this.KEYS.DAILY_QUOTE) return key;
 
+        // Impostazioni condivise da tutti gli utenti (stesso key per tutti)
+        // Così tutti usano i valori di default dell'amministratore per allowance/taxRate
+        if (key === this.KEYS.SETTINGS) return key;
+
         // I contatti sono condivisi da tutti gli utenti (stesso key per tutti)
         if (key === this.KEYS.CONTACTS) return key;
 
