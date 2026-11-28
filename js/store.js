@@ -23,7 +23,13 @@ export const Store = {
             return key;
         }
 
-        // Per tutti gli altri utenti: chiave user-specific con il loro ID
+        // Per i contatti: sempre chiave condivisa per tutti gli utenti
+        // I contatti sono globali e non devono essere namespaced per utente
+        if (key === this.KEYS.CONTACTS) {
+            return key;
+        }
+
+        // Per tutti gli altri utenti e altre chiavi: chiave user-specific con il loro ID
         // Es. tecnosistem_settings_user_abc
         return `${key}_${user.id}`;
     },
