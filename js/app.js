@@ -1111,6 +1111,8 @@ class App {
             container.id = 'toast-container';
             container.style.setProperty('position', 'fixed');
             container.style.setProperty('top', '100px');
+            container.style.setProperty('left', '50%');
+            container.style.setProperty('transform', 'translateX(-50%)');
             container.style.setProperty('z-index', '2147483647');
             container.style.setProperty('display', 'flex');
             container.style.setProperty('flex-direction', 'column');
@@ -2134,7 +2136,7 @@ ${emailBody}`
         }
 
         // Deductions
-        const deductions = Math.max(0, 150 - ((taxable - 2000) * 0.05));
+        const deductions = Math.max(0, 150 - Math.max(0, (taxable - 2000) * 0.05));
         const addizionali = taxable * 0.02;
         const netto = taxable - irpef - addizionali + deductions;
 
@@ -2589,6 +2591,11 @@ ${emailBody}`
     showSalaryOnboardingModal(user) {
         if (!user || user.isPrimary) return;
 
+        // Recupera i valori di default dall'admin
+        const adminSettings = Store.getSettings('default');
+        const adminBaseSalary = adminSettings?.baseSalary || 0;
+        const adminHourlyRate = adminSettings?.hourlyRate || 0;
+
         document.getElementById('salary-onboarding-modal-overlay')?.remove();
         const container = document.getElementById('user-modal-container') || document.body;
         const modalDiv = document.createElement('div');
@@ -2603,7 +2610,7 @@ ${emailBody}`
                     </div>
                     <h3 style="margin:0; font-size:1.2rem; color:var(--text); font-weight:700;">Configurazione Stipendio</h3>
                     <p style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">
-                        Benvenuto <strong>${user.name || user.username}</strong>! I tuoi parametri di calcolo sono attualmente impostati a <strong>0.00 €</strong>. Puoi configurarli ora o modificarli in seguito dalla sezione Stipendio.
+                        Benvenuto <strong>${user.name || user.username}</strong>! Inserisci i tuoi parametri di calcolo orario. Le altre indennità prenderanno il valore impostato dall'amministratore.
                     </p>
                 </div>
 
@@ -2611,27 +2618,11 @@ ${emailBody}`
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:left;">
                         <div class="form-group" style="margin-bottom:10px;">
                             <label style="font-size:0.78rem; color:var(--text-muted);">Paga Base Mensile (€)</label>
-                            <input type="number" id="onb-base-salary" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
+                            <input type="number" id="onb-base-salary" step="0.01" placeholder="Inserisci qui" value="0" style="font-size:0.9rem; padding:8px;">
                         </div>
                         <div class="form-group" style="margin-bottom:10px;">
                             <label style="font-size:0.78rem; color:var(--text-muted);">Paga Oraria Base (€/h)</label>
-                            <input type="number" id="onb-hourly-rate" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
-                        </div>
-                        <div class="form-group" style="margin-bottom:10px;">
-                            <label style="font-size:0.78rem; color:var(--text-muted);">Diaria Rientro (€)</label>
-                            <input type="number" id="onb-allowance-return" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
-                        </div>
-                        <div class="form-group" style="margin-bottom:10px;">
-                            <label style="font-size:0.78rem; color:var(--text-muted);">Diaria Notte (€)</label>
-                            <input type="number" id="onb-allowance-overnight" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
-                        </div>
-                        <div class="form-group" style="margin-bottom:10px;">
-                            <label style="font-size:0.78rem; color:var(--text-muted);">Diaria Estero (€)</label>
-                            <input type="number" id="onb-allowance-foreign" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
-                        </div>
-                        <div class="form-group" style="margin-bottom:10px;">
-                            <label style="font-size:0.78rem; color:var(--text-muted);">Aliquota Tasse (%)</label>
-                            <input type="number" id="onb-tax-rate" step="0.1" placeholder="0" value="0" style="font-size:0.9rem; padding:8px;">
+                            <input type="number" id="onb-hourly-rate" step="0.01" placeholder="Inserisci qui" value="0" style="font-size:0.9rem; padding:8px;">
                         </div>
                     </div>
 
@@ -2640,7 +2631,7 @@ ${emailBody}`
                             <i class="ph ph-check-circle"></i> Salva Parametri Personali
                         </button>
                         <button type="button" class="btn" style="background:rgba(255,255,255,0.08); font-size:0.85rem; padding:9px;" onclick="document.getElementById('salary-onboarding-modal-overlay').remove()">
-                            Salta per ora (lascia a 0.00 €)
+                            Salta per ora (usa valori 0.00 €)
                         </button>
                     </div>
                 </form>
@@ -2653,18 +2644,16 @@ ${emailBody}`
         e.preventDefault();
         const baseSalary = parseFloat(document.getElementById('onb-base-salary')?.value) || 0;
         const hourlyRate = parseFloat(document.getElementById('onb-hourly-rate')?.value) || 0;
-        const allowanceReturn = parseFloat(document.getElementById('onb-allowance-return')?.value) || 0;
-        const allowanceOvernight = parseFloat(document.getElementById('onb-allowance-overnight')?.value) || 0;
-        const allowanceForeign = parseFloat(document.getElementById('onb-allowance-foreign')?.value) || 0;
-        const taxRate = parseFloat(document.getElementById('onb-tax-rate')?.value) || 0;
 
+        // Recupera i valori di default dall'admin per le altre indennità
+        const adminSettings = Store.getSettings('default');
         const newSettings = {
             baseSalary,
             hourlyRate,
-            allowanceReturn,
-            allowanceOvernight,
-            allowanceForeign,
-            taxRate
+            allowanceReturn: adminSettings?.allowanceReturn || 0,
+            allowanceOvernight: adminSettings?.allowanceOvernight || 0,
+            allowanceForeign: adminSettings?.allowanceForeign || 0,
+            taxRate: adminSettings?.taxRate || 0
         };
 
         Store.saveSettings(newSettings, 'default');
