@@ -88,21 +88,16 @@ export const Store = {
         const user = window.Auth ? window.Auth.getCurrentUser() : null;
         const isPrimary = !user || user.isPrimary;
 
-        // Nuovi utenti partono rigorosamente con parametri a 0. L'utente principale mantiene i suoi parametri.
-        const defaults = isPrimary ? {
-            baseSalary: 3480.76,
-            hourlyRate: 17.23,
+        // Tutti gli utenti partono con i valori di default dell'amministratore per le indennità e la tassa.
+        // L'utente principale può modificare questi valori nelle impostazioni.
+        // Solo baseSalary e hourlyRate possono essere modificati per utente singolo.
+        const defaults = {
+            baseSalary: isPrimary ? 3480.76 : 0,
+            hourlyRate: isPrimary ? 17.23 : 0,
             allowanceReturn: 30.00,
             allowanceOvernight: 60.00,
             allowanceForeign: 105.00,
             taxRate: 27
-        } : {
-            baseSalary: 0,
-            hourlyRate: 0,
-            allowanceReturn: 0,
-            allowanceOvernight: 0,
-            allowanceForeign: 0,
-            taxRate: 0
         };
 
         // If settings found, merge with defaults to ensure all keys exist and are numeric
