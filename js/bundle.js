@@ -4773,12 +4773,12 @@ ${emailBody}`
                     </button>
                 </div>
                 <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:16px; text-align:left;">
-                    Inserisci la tua email o username registrato. L'amministratore riceverà la richiesta e ti fornirà una password temporanea per accedere e cambiarla.
+                    Inserisci il tuo username registrato. L'amministratore riceverà la richiesta e ti fornirà una password temporanea per accedere e cambiarla.
                 </p>
                 <form onsubmit="app.handleSubmitResetRequest(event)">
                     <div class="form-group" style="text-align:left;">
-                        <label style="font-size:0.85rem; color:var(--text-muted);">Email o Username</label>
-                        <input type="text" id="reset-req-identifier" required placeholder="es. mario.rossi oppure email" style="font-size:0.95rem; padding:10px;">
+                        <label style="font-size:0.85rem; color:var(--text-muted);">Username</label>
+                        <input type="text" id="reset-req-identifier" required placeholder="es. mario.rossi" style="font-size:0.95rem; padding:10px;">
                     </div>
                     <div style="display:flex; gap:10px; margin-top:18px;">
                         <button type="button" class="btn" style="flex:1; background:rgba(255,255,255,0.1);" onclick="document.getElementById('reset-request-modal-overlay').remove()">Annulla</button>
