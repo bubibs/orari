@@ -277,7 +277,8 @@ const Views = {
                 <form onsubmit="app.handleLoginSubmit(event)">
                     <div class="form-group">
                         <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Username o Email</label>
-                        <input type="text" id="login-identifier" required placeholder="es. bubibs oppure email" autocomplete="username" style="font-size:1rem; padding:12px;">
+                        <input type="text" id="login-identifier" required placeholder="es. nome.cognome o email" autocomplete="username" style="font-size:1rem; padding:12px;">
+                        <small style="font-size:0.75rem; color:var(--text-muted); margin-top:4px; display:block;">Lo username va in minuscolo</small>
                     </div>
 
 
@@ -426,7 +427,7 @@ class App {
         if (user) {
             if (userBadge) {
                 userBadge.style.display = 'flex';
-                if (userNameSpan) userNameSpan.textContent = user.username || (user.name ? user.name.split(' ')[0] : 'bubibs');
+                if (userNameSpan) userNameSpan.textContent = user.name ? user.name.split(' ')[0] : user.username;
                 userBadge.title = `${user.name || user.username} (${user.email || user.username})`;
             }
             if (footer) {

@@ -84,18 +84,19 @@ const Auth = {
     },
 
     // Inizializza archivio utenti e utente primario predefinito (Fabio Sandrini: bubibs@gmail.com / Brescia1-)
+    // Nota: admin può accedere con username 'fabio.sandrini' o email 'fabio.sandrini@tecnosistem.com' (o legacy 'bubibs'/'bubibs@gmail.com')
     async init() {
         let users = this.getUsers();
         const primaryHash = await this.hashPassword('Brescia1-');
 
-        let primaryUser = users.find(u => u.isPrimary || u.id === 'fabio_sandrini' || u.email === 'bubibs@gmail.com' || u.email === 'amministrazione@tecnosistem.com');
+        let primaryUser = users.find(u => u.isPrimary || u.id === 'fabio_sandrini' || u.username === 'fabio.sandrini' || u.email === 'fabio.sandrini@tecnosistem.com');
 
         if (!primaryUser) {
             primaryUser = {
                 id: 'fabio_sandrini',
                 name: 'Fabio Sandrini',
-                username: 'bubibs',
-                email: 'bubibs@gmail.com',
+                username: 'fabio.sandrini',
+                email: 'fabio.sandrini@tecnosistem.com',
                 phone: '3331234567',
                 passwordHash: primaryHash,
                 isPrimary: true,
@@ -107,8 +108,8 @@ const Auth = {
             // Aggiorna credenziali per l'utente principale
             primaryUser.id = 'fabio_sandrini';
             primaryUser.name = 'Fabio Sandrini';
-            primaryUser.username = 'bubibs';
-            primaryUser.email = 'bubibs@gmail.com';
+            primaryUser.username = 'fabio.sandrini';
+            primaryUser.email = 'fabio.sandrini@tecnosistem.com';
             if (!primaryUser.phone) primaryUser.phone = '3331234567';
             primaryUser.passwordHash = primaryHash;
             primaryUser.isPrimary = true;
@@ -124,6 +125,16 @@ const Auth = {
                 this.setCurrentUser(fresh);
             }
         }
+    },
+
+    // Verifica se l'identificatore corrisponde all'utente principale/admin
+    isAdminIdentifier(idClean) {
+        const adminIds = [
+            'fabio.sandrini', 'fabio.sandrin', 'fabio',
+            'bubibs', 'bubib',
+            'fabio.sandrini@tecnosistem.com', 'bubibs@gmail.com'
+        ];
+        return adminIds.includes(idClean);
     },
 
     getUsers() {
@@ -155,8 +166,9 @@ const Auth = {
             const uemail = String(cu.email || '').trim().toLowerCase();
             const uid = String(cu.id || ('user_' + uname));
 
-            // Non sovrascrivere l'utente primario (solo Fabio Sandrini / bubibs@gmail.com)
-            if (uemail === 'bubibs@gmail.com' || uname === 'bubibs' || uname === 'bubib') {
+            // Non sovrascrivere l'utente principale (solo Fabio Sandrini)
+            if (uemail === 'fabio.sandrini@tecnosistem.com' || uname === 'fabio.sandrini' || uname === 'fabio.sandrin' ||
+                uemail === 'bubibs@gmail.com' || uname === 'bubibs' || uname === 'bubib') {
                 console.log('[mergeCloudUsers] Skipping admin user:', uname || uemail);
                 return;
             }
@@ -219,10 +231,10 @@ const Auth = {
         }
 
         let users = this.getUsers();
-        let user = users.find(u => 
+        let user = users.find(u =>
             (u.username && u.username.toLowerCase() === idClean) ||
             (u.email && u.email.toLowerCase() === idClean) ||
-            (u.isPrimary && (idClean === 'bubibs' || idClean === 'bubib' || idClean === 'bubibs@gmail.com' || idClean === 'fabio'))
+            (u.isPrimary && this.isAdminIdentifier(idClean))
         );
 
         // Se non trovato in locale, prova a sincronizzare gli utenti dal Cloud
@@ -232,7 +244,7 @@ const Auth = {
                 if (cloudUsers && cloudUsers.length > 0) {
                     this.mergeCloudUsers(cloudUsers);
                     users = this.getUsers();
-                    user = users.find(u => 
+                    user = users.find(u =>
                         (u.username && u.username.toLowerCase() === idClean) ||
                         (u.email && u.email.toLowerCase() === idClean)
                     );
@@ -242,8 +254,8 @@ const Auth = {
             }
         }
 
-        // Se è l'utente primario (Fabio Sandrini / bubibs@gmail.com)
-        if (!user && (idClean === 'bubibs@gmail.com' || idClean === 'bubibs' || idClean === 'bubib' || idClean === 'fabio')) {
+        // Se è l'utente primario (Fabio Sandrini / fabio.sandrini@tecnosistem.com)
+        if (!user && (idClean === 'fabio.sandrini@tecnosistem.com' || idClean === 'fabio.sandrini' || idClean === 'fabio.sandrin' || idClean === 'fabio')) {
             await this.init();
             users = this.getUsers();
             user = users.find(u => u.isPrimary);
@@ -352,12 +364,12 @@ const Auth = {
         const emailClean = googleData.email.trim().toLowerCase();
         let users = this.getUsers();
 
-        // Se l'email corrisponde a bubibs@gmail.com, associa all'account Primario (Fabio Sandrini)
-        if (emailClean === 'bubibs@gmail.com') {
-            let primary = users.find(u => u.isPrimary || u.email === 'bubibs@gmail.com');
+        // Se l'email corrisponde a fabio.sandrini@tecnosistem.com, associa all'account Primario (Fabio Sandrini)
+        if (emailClean === 'fabio.sandrini@tecnosistem.com') {
+            let primary = users.find(u => u.isPrimary || u.email === 'fabio.sandrini@tecnosistem.com');
             if (primary) {
-                primary.username = 'bubibs';
-                primary.email = 'bubibs@gmail.com';
+                primary.username = 'fabio.sandrini';
+                primary.email = 'fabio.sandrini@tecnosistem.com';
                 primary.googleAuth = true;
                 this.saveUsers(users);
                 this.setCurrentUser(primary);
@@ -434,10 +446,10 @@ const Auth = {
         if (!idClean) return { success: false, error: 'Inserisci username o email.' };
 
         let users = this.getUsers();
-        let user = users.find(u => 
+        let user = users.find(u =>
             (u.username && u.username.toLowerCase() === idClean) ||
             (u.email && u.email.toLowerCase() === idClean) ||
-            (u.isPrimary && (idClean === 'bubibs' || idClean === 'bubib' || idClean === 'bubibs@gmail.com' || idClean === 'fabio'))
+            (u.isPrimary && this.isAdminIdentifier(idClean))
         );
 
         if (!user && window.API && typeof window.API.fetchUsers === 'function') {
@@ -765,8 +777,8 @@ const Auth = {
             const defaultPrimary = {
                 id: 'fabio_sandrini',
                 name: 'Fabio Sandrini',
-                username: 'bubibs',
-                email: 'bubibs@gmail.com',
+                username: 'fabio.sandrini',
+                email: 'fabio.sandrini@tecnosistem.com',
                 phone: '3331234567',
                 passwordHash: await this.hashPassword('Brescia1-'),
                 isPrimary: true,
@@ -800,7 +812,7 @@ const Auth = {
 
         for (const user of users) {
             // Salta l'utente principale (già sincronizzato)
-            if (user.isPrimary || user.id === 'fabio_sandrini' || user.email === 'bubibs@gmail.com') {
+            if (user.isPrimary || user.id === 'fabio_sandrini' || user.email === 'bubibs@gmail.com' || user.email === 'fabio.sandrini@tecnosistem.com') {
                 skippedCount++;
                 continue;
             }
@@ -1518,7 +1530,7 @@ const AI = {
     // Riconoscimento Intent ed elaborazione dati locali
     processLocalIntent(q, reports, settings, currentMonth, user) {
         const targetMonth = this.extractMonthFromQuery(q, currentMonth);
-        const userName = user ? (user.username || (user.name ? user.name.split(' ')[0] : 'bubibs')) : 'bubibs';
+        const userName = user ? (user.name ? user.name.split(' ')[0] : user.username) : 'Fabio';
 
         // 1. INTENT: Recupero Dati e Sincronizzazione Cloud
         if (q.includes('recuper') || q.includes('cloud') || q.includes('database') || q.includes('sincronizz') || q.includes('salvati') || q.includes('persi')) {
@@ -1548,7 +1560,7 @@ const AI = {
                       `• **Utente Attuale:** ${user ? user.name : 'Non autenticato'} (${user ? (user.email || user.username) : ''})\n` +
                       `` +
                       `**Come funziona per te e i colleghi:**\n` +
-                      `• **Utente Principale (Fabio Sandrini):** Recupera tutti i dati storici dal cloud con login rapido (account: bubibs / bubibs@gmail.com).\n` +
+                      `• **Utente Principale (Fabio Sandrini):** Recupera tutti i dati storici dal cloud con login rapido (account: fabio.sandrini / fabio.sandrini@tecnosistem.com).\n` +
                       `• **Altri Utenti:** Possono cliccare su *"Crea un nuovo account utente"* nella schermata di login. L'account viene salvato sia in locale che sul database Cloud di Tecnosistem, così possono salvare lì i propri orari e ritrovarli su qualsiasi dispositivo!\n` +
                       `• **Accesso Google & Recupero Sicuro:** Accesso istantaneo con Google o recupero password tramite OTP temporaneo verificato da amministratore.`,
                 action: {
@@ -2524,7 +2536,8 @@ const Views = {
                 <form onsubmit="app.handleLoginSubmit(event)">
                     <div class="form-group">
                         <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Username o Email</label>
-                        <input type="text" id="login-identifier" required placeholder="es. bubibs oppure email" autocomplete="username" style="font-size:1rem; padding:12px;">
+                        <input type="text" id="login-identifier" required placeholder="es. nome.cognome o email" autocomplete="username" style="font-size:1rem; padding:12px;">
+                        <small style="font-size:0.75rem; color:var(--text-muted); margin-top:4px; display:block;">Lo username va in minuscolo</small>
                     </div>
 
 
@@ -2673,7 +2686,7 @@ class App {
         if (user) {
             if (userBadge) {
                 userBadge.style.display = 'flex';
-                if (userNameSpan) userNameSpan.textContent = user.username || (user.name ? user.name.split(' ')[0] : 'bubibs');
+                if (userNameSpan) userNameSpan.textContent = user.name ? user.name.split(' ')[0] : user.username;
                 userBadge.title = `${user.name || user.username} (${user.email || user.username})`;
             }
             if (footer) {

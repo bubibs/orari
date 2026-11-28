@@ -76,18 +76,19 @@ export const Auth = {
     },
 
     // Inizializza archivio utenti e utente primario predefinito (Fabio Sandrini: bubibs@gmail.com / Brescia1-)
+    // Nota: admin può accedere con username 'fabio.sandrini' o email 'fabio.sandrini@tecnosistem.com' (o legacy 'bubibs'/'bubibs@gmail.com')
     async init() {
         let users = this.getUsers();
         const primaryHash = await this.hashPassword('Brescia1-');
 
-        let primaryUser = users.find(u => u.isPrimary || u.id === 'fabio_sandrini' || u.email === 'bubibs@gmail.com' || u.email === 'amministrazione@tecnosistem.com');
+        let primaryUser = users.find(u => u.isPrimary || u.id === 'fabio_sandrini' || u.username === 'fabio.sandrini' || u.email === 'fabio.sandrini@tecnosistem.com');
 
         if (!primaryUser) {
             primaryUser = {
                 id: 'fabio_sandrini',
                 name: 'Fabio Sandrini',
-                username: 'bubibs',
-                email: 'bubibs@gmail.com',
+                username: 'fabio.sandrini',
+                email: 'fabio.sandrini@tecnosistem.com',
                 phone: '3331234567',
                 passwordHash: primaryHash,
                 isPrimary: true,
@@ -99,8 +100,8 @@ export const Auth = {
             // Aggiorna credenziali per l'utente principale
             primaryUser.id = 'fabio_sandrini';
             primaryUser.name = 'Fabio Sandrini';
-            primaryUser.username = 'bubibs';
-            primaryUser.email = 'bubibs@gmail.com';
+            primaryUser.username = 'fabio.sandrini';
+            primaryUser.email = 'fabio.sandrini@tecnosistem.com';
             if (!primaryUser.phone) primaryUser.phone = '3331234567';
             primaryUser.passwordHash = primaryHash;
             primaryUser.isPrimary = true;
@@ -116,6 +117,16 @@ export const Auth = {
                 this.setCurrentUser(fresh);
             }
         }
+    },
+
+    // Verifica se l'identificatore corrisponde all'utente principale/admin
+    isAdminIdentifier(idClean) {
+        const adminIds = [
+            'fabio.sandrini', 'fabio.sandrin', 'fabio',
+            'bubibs', 'bubib',
+            'fabio.sandrini@tecnosistem.com', 'bubibs@gmail.com'
+        ];
+        return adminIds.includes(idClean);
     },
 
     getUsers() {
@@ -147,8 +158,9 @@ export const Auth = {
             const uemail = String(cu.email || '').trim().toLowerCase();
             const uid = String(cu.id || ('user_' + uname));
 
-            // Non sovrascrivere l'utente primario (solo Fabio Sandrini / bubibs@gmail.com)
-            if (uemail === 'bubibs@gmail.com' || uname === 'bubibs' || uname === 'bubib') {
+            // Non sovrascrivere l'utente principale (solo Fabio Sandrini)
+            if (uemail === 'fabio.sandrini@tecnosistem.com' || uname === 'fabio.sandrini' || uname === 'fabio.sandrin' ||
+                uemail === 'bubibs@gmail.com' || uname === 'bubibs' || uname === 'bubib') {
                 console.log('[mergeCloudUsers] Skipping admin user:', uname || uemail);
                 return;
             }
@@ -211,10 +223,10 @@ export const Auth = {
         }
 
         let users = this.getUsers();
-        let user = users.find(u => 
+        let user = users.find(u =>
             (u.username && u.username.toLowerCase() === idClean) ||
             (u.email && u.email.toLowerCase() === idClean) ||
-            (u.isPrimary && (idClean === 'bubibs' || idClean === 'bubib' || idClean === 'bubibs@gmail.com' || idClean === 'fabio'))
+            (u.isPrimary && this.isAdminIdentifier(idClean))
         );
 
         // Se non trovato in locale, prova a sincronizzare gli utenti dal Cloud
@@ -224,7 +236,7 @@ export const Auth = {
                 if (cloudUsers && cloudUsers.length > 0) {
                     this.mergeCloudUsers(cloudUsers);
                     users = this.getUsers();
-                    user = users.find(u => 
+                    user = users.find(u =>
                         (u.username && u.username.toLowerCase() === idClean) ||
                         (u.email && u.email.toLowerCase() === idClean)
                     );
@@ -234,8 +246,8 @@ export const Auth = {
             }
         }
 
-        // Se è l'utente primario (Fabio Sandrini / bubibs@gmail.com)
-        if (!user && (idClean === 'bubibs@gmail.com' || idClean === 'bubibs' || idClean === 'bubib' || idClean === 'fabio')) {
+        // Se è l'utente primario (Fabio Sandrini / fabio.sandrini@tecnosistem.com)
+        if (!user && (idClean === 'fabio.sandrini@tecnosistem.com' || idClean === 'fabio.sandrini' || idClean === 'fabio.sandrin' || idClean === 'fabio')) {
             await this.init();
             users = this.getUsers();
             user = users.find(u => u.isPrimary);
@@ -344,12 +356,12 @@ export const Auth = {
         const emailClean = googleData.email.trim().toLowerCase();
         let users = this.getUsers();
 
-        // Se l'email corrisponde a bubibs@gmail.com, associa all'account Primario (Fabio Sandrini)
-        if (emailClean === 'bubibs@gmail.com') {
-            let primary = users.find(u => u.isPrimary || u.email === 'bubibs@gmail.com');
+        // Se l'email corrisponde a fabio.sandrini@tecnosistem.com, associa all'account Primario (Fabio Sandrini)
+        if (emailClean === 'fabio.sandrini@tecnosistem.com') {
+            let primary = users.find(u => u.isPrimary || u.email === 'fabio.sandrini@tecnosistem.com');
             if (primary) {
-                primary.username = 'bubibs';
-                primary.email = 'bubibs@gmail.com';
+                primary.username = 'fabio.sandrini';
+                primary.email = 'fabio.sandrini@tecnosistem.com';
                 primary.googleAuth = true;
                 this.saveUsers(users);
                 this.setCurrentUser(primary);
@@ -426,10 +438,10 @@ export const Auth = {
         if (!idClean) return { success: false, error: 'Inserisci username o email.' };
 
         let users = this.getUsers();
-        let user = users.find(u => 
+        let user = users.find(u =>
             (u.username && u.username.toLowerCase() === idClean) ||
             (u.email && u.email.toLowerCase() === idClean) ||
-            (u.isPrimary && (idClean === 'bubibs' || idClean === 'bubib' || idClean === 'bubibs@gmail.com' || idClean === 'fabio'))
+            (u.isPrimary && this.isAdminIdentifier(idClean))
         );
 
         if (!user && window.API && typeof window.API.fetchUsers === 'function') {
@@ -757,8 +769,8 @@ export const Auth = {
             const defaultPrimary = {
                 id: 'fabio_sandrini',
                 name: 'Fabio Sandrini',
-                username: 'bubibs',
-                email: 'bubibs@gmail.com',
+                username: 'fabio.sandrini',
+                email: 'fabio.sandrini@tecnosistem.com',
                 phone: '3331234567',
                 passwordHash: await this.hashPassword('Brescia1-'),
                 isPrimary: true,
@@ -792,7 +804,7 @@ export const Auth = {
 
         for (const user of users) {
             // Salta l'utente principale (già sincronizzato)
-            if (user.isPrimary || user.id === 'fabio_sandrini' || user.email === 'bubibs@gmail.com') {
+            if (user.isPrimary || user.id === 'fabio_sandrini' || user.email === 'bubibs@gmail.com' || user.email === 'fabio.sandrini@tecnosistem.com') {
                 skippedCount++;
                 continue;
             }

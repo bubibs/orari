@@ -147,7 +147,7 @@ export const AI = {
     // Riconoscimento Intent ed elaborazione dati locali
     processLocalIntent(q, reports, settings, currentMonth, user) {
         const targetMonth = this.extractMonthFromQuery(q, currentMonth);
-        const userName = user ? (user.username || (user.name ? user.name.split(' ')[0] : 'bubibs')) : 'bubibs';
+        const userName = user ? (user.name ? user.name.split(' ')[0] : user.username) : 'Fabio';
 
         // 1. INTENT: Recupero Dati e Sincronizzazione Cloud
         if (q.includes('recuper') || q.includes('cloud') || q.includes('database') || q.includes('sincronizz') || q.includes('salvati') || q.includes('persi')) {
@@ -177,7 +177,7 @@ export const AI = {
                       `• **Utente Attuale:** ${user ? user.name : 'Non autenticato'} (${user ? (user.email || user.username) : ''})\n` +
                       `` +
                       `**Come funziona per te e i colleghi:**\n` +
-                      `• **Utente Principale (Fabio Sandrini):** Recupera tutti i dati storici dal cloud con login rapido (account: bubibs / bubibs@gmail.com).\n` +
+                      `• **Utente Principale (Fabio Sandrini):** Recupera tutti i dati storici dal cloud con login rapido (account: fabio.sandrini / fabio.sandrini@tecnosistem.com).\n` +
                       `• **Altri Utenti:** Possono cliccare su *"Crea un nuovo account utente"* nella schermata di login. L'account viene salvato sia in locale che sul database Cloud di Tecnosistem, così possono salvare lì i propri orari e ritrovarli su qualsiasi dispositivo!\n` +
                       `• **Accesso Google & Recupero Sicuro:** Accesso istantaneo con Google o recupero password tramite OTP temporaneo verificato da amministratore.`,
                 action: {
