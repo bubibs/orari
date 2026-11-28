@@ -27,11 +27,6 @@ export const Store = {
         // Es. tecnosistem_settings_user_abc
         return `${key}_${user.id}`;
     },
-        if (!user || user.isPrimary) {
-            return key; // Chiavi originali per Fabio Sandrini
-        }
-        return `${key}_${user.id}`;
-    },
 
     // Helper to normalize month key to YYYY-MM (e.g. "Thu Oct 01 2026..." -> "2026-10")
     normalizeMonthKey(key, value) {
