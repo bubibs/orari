@@ -2574,6 +2574,12 @@ const Views = {
                     </div>
 
                     <div class="form-group">
+                        <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Username (generato automaticamente)</label>
+                        <input type="text" id="reg-username" readonly style="font-size:1rem; padding:12px; background:#f8fafc; color:#64748b; cursor:not-allowed;">
+                        <small style="font-size:0.75rem; color:var(--text-muted); margin-top:3px;">Basato sul tuo nome e cognome</small>
+                    </div>
+
+                    <div class="form-group">
                         <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Password</label>
                         <div class="input-password-wrapper">
                             <input type="password" id="reg-password" required placeholder="Scegli una password" autocomplete="new-password" style="font-size:1rem; padding:12px;">
@@ -2656,6 +2662,7 @@ class App {
         if (viewName === 'contacts') this.renderContacts();
         if (viewName === 'history') this.renderHistory();
         if (viewName === 'salary') this.renderSalary(new Date().toISOString().slice(0, 7));
+        if (viewName === 'register') this.initRegisterForm();
     }
 
     updateAuthUI(user) {
@@ -2687,6 +2694,23 @@ class App {
         if (icon) {
             icon.className = isPwd ? 'ph ph-eye-slash' : 'ph ph-eye';
         }
+    }
+
+    initRegisterForm() {
+        const nameInput = document.getElementById('reg-name');
+        const usernameInput = document.getElementById('reg-username');
+        if (!nameInput || !usernameInput) return;
+
+        const updateUsername = (name) => {
+            const nameParts = (name || '').trim().toLowerCase().split(/\s+/);
+            const username = nameParts.length > 1
+                ? `${nameParts[0]}.${nameParts.slice(-1)[0]}`
+                : nameParts[0] || '';
+            usernameInput.value = username;
+        };
+
+        nameInput.addEventListener('input', (e) => updateUsername(e.target.value));
+        updateUsername(nameInput.value);
     }
 
     async handleLoginSubmit(event) {
