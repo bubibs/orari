@@ -2832,7 +2832,7 @@ class App {
                         <i class="ph ph-user-circle text-gold" style="font-size:2rem;"></i>
                         <div style="text-align:left;">
                             <h3 style="margin:0; font-size:1.15rem; color:var(--text); font-weight:700;">${user.name}</h3>
-                            <span style="font-size:0.8rem; color:var(--text-muted);">${user.email || user.username} ${user.isPrimary ? '★ (Principale)' : ''}</span>
+                            <span style="font-size:0.8rem; color:var(--text-muted;">${user.username} ${user.isPrimary ? '★ (Principale)' : ''}</span>
                         </div>
                     </div>
                     <button type="button" class="btn btn-icon-only" style="padding:4px 8px; font-size:1.1rem; background:rgba(255,255,255,0.1);" onclick="app.closeUserMenu()">
