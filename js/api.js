@@ -1,5 +1,5 @@
 export const API = {
-    DEFAULT_ENDPOINT: 'https://script.google.com/macros/s/AKfycbz_mZme6IkDGdyhSZsj0gX2QkXa2C5R5yg37VhwvM6j5wXRlRd83FimZVJ22vFlOf8DGA/exec',
+    DEFAULT_ENDPOINT: 'https://script.google.com/macros/s/AKfycbyERhHjzfN8mwvTJf_-cNWYfnRJVwd9s91dTq2xcZuUeKhVO9IRgV3PiH3Oe8Fpn6GDIA/exec',
 
     // Se l'utente ha configurato un proprio URL Google Apps Script personale, usa quello.
     // Altrimenti usa l'endpoint cloud principale aziendale.
@@ -61,7 +61,50 @@ export const API = {
     deleteReport(id) { return this._post('deleteReport', { id }); },
     saveContact(contact) { return this._post('saveContact', contact); },
     deleteContact(id) { return this._post('deleteContact', { id }); },
+    updateContact(id, contact) { return this._post('updateContact', { id, ...contact }); },
     saveSettings(settings) { return this._post('saveSettings', settings); },
+
+    // Settings per user per month/year
+    saveSettingsMensili(month, year, settings) {
+        return this._post('saveSettingsMensili', { month, year, ...settings });
+    },
+
+    async getSettingsMensili(month, year) {
+        try {
+            const user = window.Auth ? window.Auth.getCurrentUser() : null;
+            let url = this.ENDPOINT + '?action=getSettingsMensili';
+            if (user) {
+                url += `&userId=${encodeURIComponent(user.id)}&userEmail=${encodeURIComponent(user.email || '')}&isPrimary=${user.isPrimary ? '1' : '0'}`;
+            }
+            url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+
+            const response = await fetch(url);
+            if (!response.ok) return { success: false, error: 'Server ' + response.status };
+            const data = await response.json();
+            return { success: true, data };
+        } catch (error) {
+            console.error('getSettingsMensili failed:', error);
+            return { success: false, error: String(error) };
+        }
+    },
+
+    async getContacts() {
+        try {
+            const user = window.Auth ? window.Auth.getCurrentUser() : null;
+            let url = this.ENDPOINT + '?action=getData';
+            if (user) {
+                url += `&userId=${encodeURIComponent(user.id)}&userEmail=${encodeURIComponent(user.email || '')}&isPrimary=${user.isPrimary ? '1' : '0'}`;
+            }
+
+            const response = await fetch(url);
+            if (!response.ok) return { success: false, error: 'Server ' + response.status };
+            const data = await response.json();
+            return { success: true, data: data.contacts || [] };
+        } catch (error) {
+            console.error('getContacts failed:', error);
+            return { success: false, error: String(error) };
+        }
+    },
 
     // --- Gestione Utenti Cloud ---
     saveUser(user) { return this._post('saveUser', user); },
