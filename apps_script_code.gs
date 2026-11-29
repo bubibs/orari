@@ -184,11 +184,11 @@ function getData(params) {
           allowanceForeign: 105.00,
           taxRate: 27
       };
-      
+
       const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
-      const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate'];
+      const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
       ensureHeaders(sheet, headers);
-      
+
       const row = [
           defaultSettings.month,
           defaultSettings.baseSalary,
@@ -196,7 +196,9 @@ function getData(params) {
           defaultSettings.allowanceReturn,
           defaultSettings.allowanceOvernight,
           defaultSettings.allowanceForeign,
-          defaultSettings.taxRate
+          defaultSettings.taxRate,
+          '',
+          ''
       ];
       sheet.appendRow(row);
       settingsMap['default'] = defaultSettings;
