@@ -420,6 +420,8 @@ function saveSettings(params) {
 
         rowIndex = data.findIndex((r, idx) => {
             if (idx === 0) return false; // skip header
+            // Skip 'default' row - it's a template, not a user setting
+            if (r[monthCol] === 'default') return false;
             return r[monthCol] == params.month &&
                    r[yearCol] == params.year &&
                    (r[userIdCol] || '') == (params.userId || '');
