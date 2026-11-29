@@ -850,7 +850,7 @@ const Auth = {
 
     // === MODULE: API ===
 const API = {
-    DEFAULT_ENDPOINT: 'https://script.google.com/macros/s/AKfycbyERhHjzfN8mwvTJf_-cNWYfnRJVwd9s91dTq2xcZuUeKhVO9IRgV3PiH3Oe8Fpn6GDIA/exec',
+    DEFAULT_ENDPOINT: 'https://script.google.com/macros/s/AKfycbxSaXufUiBRqRBUHW68erKaomLvzN8Hoxaelby4Dnq4_X3wKPsuS92Ueavor9uOYU6Xiw/exec',
 
     // Se l'utente ha configurato un proprio URL Google Apps Script personale, usa quello.
     // Altrimenti usa l'endpoint cloud principale aziendale.
