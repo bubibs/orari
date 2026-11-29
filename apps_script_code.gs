@@ -379,9 +379,28 @@ function saveSettings(params) {
     const headers = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
     ensureHeaders(sheet, headers);
 
+    // Get current headers to map column indices
+    const currentHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    const colIndex = {};
+    currentHeaders.forEach((h, i) => { colIndex[h] = i; });
+
     const data = sheet.getDataRange().getValues();
-    // Find by month + year + userId combination
-    let rowIndex = data.findIndex(r => r[0] == params.month && r[1] == params.year && (r[8] || '') == (params.userId || ''));
+    // Find by month + year + userId combination (use header names)
+    let rowIndex = -1;
+    if (data.length > 1) {
+        const monthCol = colIndex.month !== undefined ? colIndex.month : 0;
+        const yearCol = colIndex.year !== undefined ? colIndex.year : 1;
+        const userIdCol = colIndex.userId !== undefined ? colIndex.userId : 8;
+
+        rowIndex = data.findIndex((r, idx) => {
+            if (idx === 0) return false; // skip header
+            return r[monthCol] == params.month &&
+                   r[yearCol] == params.year &&
+                   (r[userIdCol] || '') == (params.userId || '');
+        });
+        // Adjust for header row
+        if (rowIndex > -1) rowIndex = rowIndex; // already 0-based from data array
+    }
 
     const parseNum = (v) => {
         if (v === undefined || v === null || v === '') return 0;
@@ -389,18 +408,22 @@ function saveSettings(params) {
         return isNaN(n) ? 0 : n;
     };
 
-    const row = [
-        params.month,
-        params.year,
-        parseNum(params.baseSalary),
-        parseNum(params.hourlyRate),
-        parseNum(params.allowanceReturn),
-        parseNum(params.allowanceOvernight),
-        parseNum(params.allowanceForeign),
-        parseNum(params.taxRate),
-        params.userId || '',
-        params.userEmail || ''
-    ];
+    // Build row object by header name
+    const rowData = {
+        month: params.month,
+        year: params.year,
+        baseSalary: parseNum(params.baseSalary),
+        hourlyRate: parseNum(params.hourlyRate),
+        allowanceReturn: parseNum(params.allowanceReturn),
+        allowanceOvernight: parseNum(params.allowanceOvernight),
+        allowanceForeign: parseNum(params.allowanceForeign),
+        taxRate: parseNum(params.taxRate),
+        userId: params.userId || '',
+        userEmail: params.userEmail || ''
+    };
+
+    // Convert to array matching current header order
+    const row = currentHeaders.map(h => rowData[h] !== undefined ? rowData[h] : '');
 
     if (rowIndex > -1) {
         sheet.getRange(rowIndex + 1, 1, 1, row.length).setValues([row]);
