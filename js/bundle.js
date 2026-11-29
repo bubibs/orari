@@ -1191,12 +1191,13 @@ const Store = {
             this.set(this.KEYS.DAILY_QUOTE, cloudData.quote);
         }
 
-        // 1. Settings (Cloud wins per utente primario, o personalizzati)
+        // 1. Settings (Cloud wins - gestisce sia admin che utenti non primari)
         if (cloudData.settings && Object.keys(cloudData.settings).length > 0) {
-            if (isPrimary) {
-                const current = this.get(this.KEYS.SETTINGS) || {};
-                const cleanSettings = { ...current };
+            const current = this.get(this.KEYS.SETTINGS) || {};
+            const cleanSettings = { ...current };
 
+            if (isPrimary) {
+                // Admin: processa tutte le impostazioni come prima
                 if (cloudData.settings.baseSalary !== undefined && !cloudData.settings['default']) {
                     cleanSettings['default'] = { ...cleanSettings['default'], ...cloudData.settings };
                 } else {
@@ -1213,15 +1214,36 @@ const Store = {
                         };
                     });
                 }
-
-                Object.keys(cleanSettings).forEach(k => {
-                    if (k !== 'default' && !k.match(/^\d{4}-\d{2}$/)) {
-                        delete cleanSettings[k];
+            } else if (user) {
+                // Utente non primario: processa SOLO le impostazioni specifiche per questo utente
+                // Le chiavi dal cloud hanno formato "month_userId" per utenti specifici
+                Object.entries(cloudData.settings).forEach(([rawKey, val]) => {
+                    // Cerca chiavi che corrispondono all'utente corrente
+                    const userSuffix = `_${user.id}`;
+                    if (rawKey.endsWith(userSuffix) || (rawKey === 'default' && !user.isPrimary)) {
+                        // Estrae il mese dalla chiave composta
+                        const monthKey = rawKey.replace(userSuffix, '');
+                        const normKey = this.normalizeMonthKey(monthKey, val);
+                        const parsedVal = {};
+                        Object.keys(val).forEach(k => {
+                            let num = parseFloat(val[k]);
+                            parsedVal[k] = isNaN(num) ? val[k] : num;
+                        });
+                        cleanSettings[normKey] = {
+                            ...(cleanSettings[normKey] || {}),
+                            ...parsedVal
+                        };
                     }
                 });
-
-                this.set(this.KEYS.SETTINGS, cleanSettings);
             }
+
+            Object.keys(cleanSettings).forEach(k => {
+                if (k !== 'default' && !k.match(/^\d{4}-\d{2}$/)) {
+                    delete cleanSettings[k];
+                }
+            });
+
+            this.set(this.KEYS.SETTINGS, cleanSettings);
         }
 
         // 2. Contacts (Condivisi per tutti gli utenti; propagazione eliminazioni dal cloud)
