@@ -415,6 +415,12 @@ function saveSettings(params) {
 
     // Read full expected header width to catch empty trailing columns (userId, userEmail)
     const data = sheet.getRange(1, 1, sheet.getLastRow(), expectedHeaders.length).getValues();
+
+    // DEBUG LOG
+    Logger.log('saveSettings params: ' + JSON.stringify(params));
+    Logger.log('Current headers: ' + JSON.stringify(currentHeaders));
+    Logger.log('Data rows: ' + data.length);
+
     // Find by month + year + userId combination (use header names)
     let rowIndex = -1;
     if (data.length > 1) {
@@ -426,9 +432,11 @@ function saveSettings(params) {
             if (idx === 0) return false; // skip header
             // Skip 'default' row - it's a template, not a user setting
             if (r[monthCol] === 'default') return false;
-            return r[monthCol] == params.month &&
+            const match = r[monthCol] == params.month &&
                    r[yearCol] == params.year &&
                    (r[userIdCol] || '') == (params.userId || '');
+            if (match) Logger.log('Found match at row ' + (idx + 1) + ': ' + JSON.stringify(r));
+            return match;
         });
         // Adjust for header row
         if (rowIndex > -1) rowIndex = rowIndex; // already 0-based from data array
@@ -457,13 +465,20 @@ function saveSettings(params) {
     // Convert to array matching current header order
     const row = currentHeaders.map(h => rowData[h] !== undefined ? rowData[h] : '');
 
+    Logger.log('Writing row: ' + JSON.stringify(row));
+    Logger.log('Row index: ' + rowIndex + ' (0-based from data array, so sheet row = ' + (rowIndex + 2) + ')');
+
     if (rowIndex > -1) {
-        sheet.getRange(rowIndex + 1, 1, 1, row.length).setValues([row]);
+        sheet.getRange(rowIndex + 2, 1, 1, row.length).setValues([row]); // +2: 1 for header, 1 for 1-based
     } else {
         sheet.appendRow(row);
     }
 
-    return ContentService.createTextOutput(JSON.stringify({success:true})).setMimeType(ContentService.MimeType.JSON);
+    // Verify written
+    const verify = sheet.getRange(sheet.getLastRow(), 1, 1, expectedHeaders.length).getValues()[0];
+    Logger.log('Verified written: ' + JSON.stringify(verify));
+
+    return ContentService.createTextOutput(JSON.stringify({success:true, debug: {rowIndex, written: row, verified: verify}})).setMimeType(ContentService.MimeType.JSON);
 }
 
 function saveSettingsMensili(params) {
