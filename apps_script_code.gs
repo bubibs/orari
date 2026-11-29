@@ -177,6 +177,7 @@ function getData(params) {
   if (!settingsMap['default']) {
       const defaultSettings = {
           month: 'default',
+          year: new Date().getFullYear(),
           baseSalary: 3480.76,
           hourlyRate: 17.23,
           allowanceReturn: 30.00,
@@ -186,11 +187,12 @@ function getData(params) {
       };
 
       const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
-      const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
+      const headers = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
       ensureHeaders(sheet, headers);
 
       const row = [
           defaultSettings.month,
+          defaultSettings.year,
           defaultSettings.baseSalary,
           defaultSettings.hourlyRate,
           defaultSettings.allowanceReturn,
@@ -374,12 +376,12 @@ function saveSettings(params) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
 
-    const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
+    const headers = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
     ensureHeaders(sheet, headers);
 
     const data = sheet.getDataRange().getValues();
-    // Find by month + userId combination
-    let rowIndex = data.findIndex(r => r[0] == params.month && (r[7] || '') == (params.userId || ''));
+    // Find by month + year + userId combination
+    let rowIndex = data.findIndex(r => r[0] == params.month && r[1] == params.year && (r[8] || '') == (params.userId || ''));
 
     const parseNum = (v) => {
         if (v === undefined || v === null || v === '') return 0;
@@ -389,6 +391,7 @@ function saveSettings(params) {
 
     const row = [
         params.month,
+        params.year,
         parseNum(params.baseSalary),
         parseNum(params.hourlyRate),
         parseNum(params.allowanceReturn),
@@ -416,7 +419,7 @@ function getSettingsMensili(params) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
 
-    const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
+    const headers = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
     ensureHeaders(sheet, headers);
 
     const data = sheet.getDataRange().getValues();
@@ -440,7 +443,7 @@ function getSettingsMensili(params) {
                 let s = {};
                 headersSettings.forEach((h, i) => s[h] = row[i]);
 
-                if (s.month) {
+                if (s.month && s.year) {
                     Object.keys(s).forEach(k => {
                         if (numericFields.includes(k)) {
                             let dVal = s[k];
@@ -451,7 +454,8 @@ function getSettingsMensili(params) {
 
                     // For primary user, return all settings; for regular users, filter by userId
                     if (isPrimary || String(s.userId) === String(userId) || (userEmail && String(s.userEmail) === userEmail)) {
-                        settingsMap[s.month] = s;
+                        const key = `${s.year}-${String(s.month).padStart(2, '0')}`;
+                        settingsMap[key] = s;
                     }
                 }
             });
