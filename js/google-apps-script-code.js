@@ -408,38 +408,26 @@ function saveSettings(params) {
     const expectedHeaders = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
     ensureHeaders(sheet, expectedHeaders);
 
-    // Get current headers - read full expected width to catch empty trailing columns
+    // Get current headers in correct order
     const currentHeaders = sheet.getRange(1, 1, 1, expectedHeaders.length).getValues()[0];
     const colIndex = {};
     currentHeaders.forEach((h, i) => { colIndex[h] = i; });
 
-    // Read full expected header width to catch empty trailing columns (userId, userEmail)
-    const data = sheet.getRange(1, 1, sheet.getLastRow(), expectedHeaders.length).getValues();
+    // Read ALL rows with full expected width (includes empty trailing userId/userEmail)
+    const lastRow = Math.max(1, sheet.getLastRow());
+    const data = sheet.getRange(1, 1, lastRow, expectedHeaders.length).getValues();
 
-    // DEBUG LOG
-    Logger.log('saveSettings params: ' + JSON.stringify(params));
-    Logger.log('Current headers: ' + JSON.stringify(currentHeaders));
-    Logger.log('Data rows: ' + data.length);
-
-    // Find by month + year + userId combination (use header names)
-    let rowIndex = -1;
-    if (data.length > 1) {
-        const monthCol = colIndex.month !== undefined ? colIndex.month : 0;
-        const yearCol = colIndex.year !== undefined ? colIndex.year : 1;
-        const userIdCol = colIndex.userId !== undefined ? colIndex.userId : 8;
-
-        rowIndex = data.findIndex((r, idx) => {
-            if (idx === 0) return false; // skip header
-            // Skip 'default' row - it's a template, not a user setting
-            if (r[monthCol] === 'default') return false;
-            const match = r[monthCol] == params.month &&
-                   r[yearCol] == params.year &&
-                   (r[userIdCol] || '') == (params.userId || '');
-            if (match) Logger.log('Found match at row ' + (idx + 1) + ': ' + JSON.stringify(r));
-            return match;
-        });
-        // Adjust for header row
-        if (rowIndex > -1) rowIndex = rowIndex; // already 0-based from data array
+    // Find existing row for this month+year+userId (skip header row 0, skip 'default' template)
+    let targetRowNum = -1; // 1-based sheet row number
+    for (let i = 1; i < data.length; i++) {
+        const r = data[i];
+        if (r[colIndex.month] === 'default') continue;
+        if (r[colIndex.month] == params.month &&
+            r[colIndex.year] == params.year &&
+            (r[colIndex.userId] || '') == (params.userId || '')) {
+            targetRowNum = i + 1; // data array is 0-based, sheet is 1-based, header is row 1
+            break;
+        }
     }
 
     const parseNum = (v) => {
@@ -448,7 +436,7 @@ function saveSettings(params) {
         return isNaN(n) ? 0 : n;
     };
 
-    // Build row object by header name
+    // Build row array in currentHeaders order
     const rowData = {
         month: params.month,
         year: params.year,
@@ -461,24 +449,24 @@ function saveSettings(params) {
         userId: params.userId || '',
         userEmail: params.userEmail || ''
     };
-
-    // Convert to array matching current header order
     const row = currentHeaders.map(h => rowData[h] !== undefined ? rowData[h] : '');
 
-    Logger.log('Writing row: ' + JSON.stringify(row));
-    Logger.log('Row index: ' + rowIndex + ' (0-based from data array, so sheet row = ' + (rowIndex + 2) + ')');
-
-    if (rowIndex > -1) {
-        sheet.getRange(rowIndex + 2, 1, 1, row.length).setValues([row]); // +2: 1 for header, 1 for 1-based
+    if (targetRowNum > 0) {
+        // Update existing row
+        sheet.getRange(targetRowNum, 1, 1, row.length).setValues([row]);
     } else {
+        // Append new row
         sheet.appendRow(row);
+        targetRowNum = sheet.getLastRow();
     }
 
-    // Verify written
-    const verify = sheet.getRange(sheet.getLastRow(), 1, 1, expectedHeaders.length).getValues()[0];
-    Logger.log('Verified written: ' + JSON.stringify(verify));
+    // Verify
+    const verify = sheet.getRange(targetRowNum, 1, 1, expectedHeaders.length).getValues()[0];
 
-    return ContentService.createTextOutput(JSON.stringify({success:true, debug: {rowIndex, written: row, verified: verify}})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        debug: { targetRowNum, written: row, verified: verify }
+    })).setMimeType(ContentService.MimeType.JSON);
 }
 
 function saveSettingsMensili(params) {
@@ -493,7 +481,8 @@ function getSettingsMensili(params) {
     ensureHeaders(sheet, expectedHeaders);
 
     // Read full expected header width to catch empty trailing columns (userId, userEmail)
-    const data = sheet.getRange(1, 1, sheet.getLastRow(), expectedHeaders.length).getValues();
+    const lastRow = Math.max(1, sheet.getLastRow());
+    const data = sheet.getRange(1, 1, lastRow, expectedHeaders.length).getValues();
     const month = params.month;
     const year = params.year;
     const userId = params.userId || '';
@@ -505,14 +494,15 @@ function getSettingsMensili(params) {
 
     let settingsMap = {};
     if (data && data.length > 1) {
-        const headersSettings = data.shift();
+        const headersSettings = data[0];
 
         if (headersSettings && headersSettings.length > 0) {
             const numericFields = ['baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate'];
 
-            data.forEach((row, rowIndex) => {
+            for (let i = 1; i < data.length; i++) {
+                const row = data[i];
                 let s = {};
-                headersSettings.forEach((h, i) => s[h] = row[i]);
+                headersSettings.forEach((h, j) => s[h] = row[j]);
 
                 if (s.month && s.year) {
                     Object.keys(s).forEach(k => {
@@ -529,7 +519,7 @@ function getSettingsMensili(params) {
                         settingsMap[key] = s;
                     }
                 }
-            });
+            }
         }
     }
 
