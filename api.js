@@ -48,7 +48,50 @@ export const API = {
     deleteReport(id) { return this._post('deleteReport', { id }); },
     saveContact(contact) { return this._post('saveContact', contact); },
     deleteContact(id) { return this._post('deleteContact', { id }); },
+    updateContact(id, contact) { return this._post('updateContact', { id, ...contact }); },
     saveSettings(settings) { return this._post('saveSettings', settings); },
+
+    async getContacts() {
+        try {
+            const user = Auth.getCurrentUser();
+            let url = this.ENDPOINT + '?action=getData';
+            if (user) {
+                url += `&userId=${encodeURIComponent(user.id)}&userEmail=${encodeURIComponent(user.email || '')}&isPrimary=${user.isPrimary ? '1' : '0'}`;
+            }
+
+            const response = await fetch(url);
+            if (!response.ok) return { success: false, error: 'Server ' + response.status };
+            const data = await response.json();
+            return { success: true, data: data.contacts || [] };
+        } catch (error) {
+            console.error('getContacts failed:', error);
+            return { success: false, error: String(error) };
+        }
+    },
+
+    // Settings per user per month/year
+    saveSettingsMensili(month, year, settings) {
+        return this._post('saveSettingsMensili', { month, year, ...settings });
+    },
+
+    async getSettingsMensili(month, year) {
+        try {
+            const user = Auth.getCurrentUser();
+            let url = this.ENDPOINT + '?action=getSettingsMensili';
+            if (user) {
+                url += `&userId=${encodeURIComponent(user.id)}&userEmail=${encodeURIComponent(user.email || '')}&isPrimary=${user.isPrimary ? '1' : '0'}`;
+            }
+            url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+
+            const response = await fetch(url);
+            if (!response.ok) return { success: false, error: 'Server ' + response.status };
+            const data = await response.json();
+            return { success: true, data };
+        } catch (error) {
+            console.error('getSettingsMensili failed:', error);
+            return { success: false, error: String(error) };
+        }
+    },
 
     async fetchCloudData() {
         try {

@@ -158,9 +158,7 @@ function getData(params) {
       return c;
     });
 
-    if (!isPrimary && userId) {
-      contacts = contacts.filter(c => String(c.user || c.userId || '') === String(userId));
-    }
+    // Rubrica condivisa per tutti gli utenti (compreso l'amministratore)
   }
 
   // 3. Settings (Month Specific)

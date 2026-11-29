@@ -19,7 +19,9 @@ function doPost(e) {
   if (action === 'deleteReport') return deleteReport(params);
   if (action === 'saveContact') return saveContact(params);
   if (action === 'deleteContact') return deleteContact(params);
+  if (action === 'updateContact') return updateContact(params);
   if (action === 'saveSettings') return saveSettings(params);
+  if (action === 'saveSettingsMensili') return saveSettingsMensili(params);
   if (action === 'saveUser') return saveUser(params);
   if (action === 'deleteUser') return deleteUser(params);
   
@@ -35,7 +37,8 @@ function doGet(e) {
   const action = e.parameter.action;
   if (action === 'ping') return ContentService.createTextOutput("pong");
   if (action === 'getData') return getData(e.parameter);
-  
+  if (action === 'getSettingsMensili') return getSettingsMensili(e.parameter);
+
   return ContentService.createTextOutput(JSON.stringify({success:false, error:'Unknown action'})).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -132,9 +135,10 @@ function getData(params) {
       return c;
     });
 
-    if (!isPrimary && userId) {
-      contacts = contacts.filter(c => String(c.user || c.userId || '') === String(userId));
-    }
+    // Rubrica condivisa per tutti gli utenti (compreso l'amministratore)
+    // For non-primary users, still show all contacts but they can edit/delete
+    // For primary user, show all contacts
+    // Contacts are NOT filtered by userId - they are shared
   }
 
   // 3. Settings (Month Specific)
@@ -294,30 +298,30 @@ function deleteReport(params) {
 function saveContact(contact) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getOrCreateSheet(ss, SHEET_CONTACTS);
-  
-  const headers = ['id', 'company', 'person', 'phone', 'city', 'street', 'number', 'user'];
+
+  const headers = ['id', 'company', 'person', 'phone', 'city', 'street', 'number', 'userId'];
   ensureHeaders(sheet, headers);
-  
+
   const data = sheet.getDataRange().getValues();
   let rowIndex = data.findIndex(r => r[0] == contact.id);
-  
+
   const row = [
-      contact.id, 
-      contact.company, 
-      contact.person, 
+      contact.id,
+      contact.company,
+      contact.person,
       contact.phone,
       contact.city || '',
       contact.street || '',
       contact.number || '',
       contact.userId || contact.user || ''
   ];
-  
+
   if (rowIndex > -1) {
     sheet.getRange(rowIndex + 1, 1, 1, row.length).setValues([row]);
   } else {
     sheet.appendRow(row);
   }
-  
+
   return ContentService.createTextOutput(JSON.stringify({success:true})).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -326,7 +330,7 @@ function deleteContact(params) {
     const sheet = getOrCreateSheet(ss, SHEET_CONTACTS);
     const data = sheet.getDataRange().getValues();
     let rowIndex = data.findIndex(r => r[0] == params.id);
-    
+
     if (rowIndex > -1) {
         sheet.deleteRow(rowIndex + 1);
         return ContentService.createTextOutput(JSON.stringify({success:true})).setMimeType(ContentService.MimeType.JSON);
@@ -334,16 +338,47 @@ function deleteContact(params) {
     return ContentService.createTextOutput(JSON.stringify({success:false, error: 'Not found'})).setMimeType(ContentService.MimeType.JSON);
 }
 
+function updateContact(params) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getOrCreateSheet(ss, SHEET_CONTACTS);
+
+    const headers = ['id', 'company', 'person', 'phone', 'city', 'street', 'number', 'userId'];
+    ensureHeaders(sheet, headers);
+
+    const data = sheet.getDataRange().getValues();
+    let rowIndex = data.findIndex(r => r[0] == params.id);
+
+    const row = [
+        params.id,
+        params.azienda || params.company || '',
+        params.referente || params.person || '',
+        params.telefono || params.phone || '',
+        params.citta || params.city || '',
+        params.via || params.street || '',
+        params.number || '',
+        params.userId || ''
+    ];
+
+    if (rowIndex > -1) {
+        sheet.getRange(rowIndex + 1, 1, 1, row.length).setValues([row]);
+    } else {
+        sheet.appendRow(row);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({success:true})).setMimeType(ContentService.MimeType.JSON);
+}
+
 function saveSettings(params) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
-    
-    const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate'];
+
+    const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
     ensureHeaders(sheet, headers);
-    
+
     const data = sheet.getDataRange().getValues();
-    let rowIndex = data.findIndex(r => r[0] == params.month);
-    
+    // Find by month + userId combination
+    let rowIndex = data.findIndex(r => r[0] == params.month && (r[7] || '') == (params.userId || ''));
+
     const parseNum = (v) => {
         if (v === undefined || v === null || v === '') return 0;
         let n = parseFloat(String(v).replace(',', '.'));
@@ -357,7 +392,9 @@ function saveSettings(params) {
         parseNum(params.allowanceReturn),
         parseNum(params.allowanceOvernight),
         parseNum(params.allowanceForeign),
-        parseNum(params.taxRate)
+        parseNum(params.taxRate),
+        params.userId || '',
+        params.userEmail || ''
     ];
 
     if (rowIndex > -1) {
@@ -365,8 +402,67 @@ function saveSettings(params) {
     } else {
         sheet.appendRow(row);
     }
-    
+
     return ContentService.createTextOutput(JSON.stringify({success:true})).setMimeType(ContentService.MimeType.JSON);
+}
+
+function saveSettingsMensili(params) {
+    return saveSettings(params);
+}
+
+function getSettingsMensili(params) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
+
+    const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
+    ensureHeaders(sheet, headers);
+
+    const data = sheet.getDataRange().getValues();
+    const month = params.month;
+    const year = params.year;
+    const userId = params.userId || '';
+    const userEmail = params.userEmail ? params.userEmail.toLowerCase() : '';
+    const isPrimary = params.isPrimary === '1' || !userId;
+
+    // Create the key for this month/year
+    const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+
+    let settingsMap = {};
+    if (data && data.length > 1) {
+        const headersSettings = data.shift();
+
+        if (headersSettings && headersSettings.length > 0) {
+            const numericFields = ['baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate'];
+
+            data.forEach((row, rowIndex) => {
+                let s = {};
+                headersSettings.forEach((h, i) => s[h] = row[i]);
+
+                if (s.month) {
+                    Object.keys(s).forEach(k => {
+                        if (numericFields.includes(k)) {
+                            let dVal = s[k];
+                            let n = parseFloat(dVal);
+                            s[k] = isNaN(n) ? 0 : n;
+                        }
+                    });
+
+                    // For primary user, return all settings; for regular users, filter by userId
+                    if (isPrimary || String(s.userId) === String(userId) || (userEmail && String(s.userEmail) === userEmail)) {
+                        settingsMap[s.month] = s;
+                    }
+                }
+            });
+        }
+    }
+
+    // Return settings for the requested month/year
+    const result = settingsMap[monthKey] || {};
+
+    return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        data: result
+    })).setMimeType(ContentService.MimeType.JSON);
 }
 
 function saveUser(user) {

@@ -40,11 +40,11 @@ async function loadSettings() {
         const settings = settingsResult.data || {};
         
         // Fill form with settings
-        document.getElementById('pagaBase').value = settings.pagaBase || 2000;
-        document.getElementById('pagaOraria').value = settings.pagaOraria || 12.5;
-        document.getElementById('indennitaRientro').value = settings.indennitaRientro || 15;
-        document.getElementById('indennitaPernottamento').value = settings.indennitaPernottamento || 50;
-        document.getElementById('indennitaEstero').value = settings.indennitaEstero || 100;
+        document.getElementById('pagaBase').value = settings.baseSalary || settings.pagaBase || 2000;
+        document.getElementById('pagaOraria').value = settings.hourlyRate || settings.pagaOraria || 12.5;
+        document.getElementById('indennitaRientro').value = settings.allowanceReturn || settings.indennitaRientro || 15;
+        document.getElementById('indennitaPernottamento').value = settings.allowanceOvernight || settings.indennitaPernottamento || 50;
+        document.getElementById('indennitaEstero').value = settings.allowanceForeign || settings.indennitaEstero || 100;
     } catch (error) {
         console.error('Error loading settings:', error);
         showNotification('Errore nel caricamento delle impostazioni', 'error');
@@ -84,13 +84,13 @@ async function saveSettings() {
     }
     
     const settings = {
-        pagaBase: parseFloat(document.getElementById('pagaBase').value),
-        pagaOraria: parseFloat(document.getElementById('pagaOraria').value),
-        indennitaRientro: parseFloat(document.getElementById('indennitaRientro').value),
-        indennitaPernottamento: parseFloat(document.getElementById('indennitaPernottamento').value),
-        indennitaEstero: parseFloat(document.getElementById('indennitaEstero').value)
+        baseSalary: parseFloat(document.getElementById('pagaBase').value),
+        hourlyRate: parseFloat(document.getElementById('pagaOraria').value),
+        allowanceReturn: parseFloat(document.getElementById('indennitaRientro').value),
+        allowanceOvernight: parseFloat(document.getElementById('indennitaPernottamento').value),
+        allowanceForeign: parseFloat(document.getElementById('indennitaEstero').value)
     };
-    
+
     try {
         const result = await API.saveSettingsMensili(month, year, settings);
         
