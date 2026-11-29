@@ -2694,7 +2694,7 @@ ${emailBody}`
         container.appendChild(modalDiv);
     }
 
-    applyUserSalarySettings(baseSalary, hourlyRate) {
+    async applyUserSalarySettings(baseSalary, hourlyRate) {
         const currentSettings = Store.getSettings('default');
         const newSettings = {
             baseSalary: Number(baseSalary) || 0,
@@ -2705,11 +2705,28 @@ ${emailBody}`
             taxRate: currentSettings?.taxRate ?? 27
         };
 
+        // 1. Salva su localStorage (per accesso istantaneo)
         Store.saveSettings(newSettings, 'default');
         const currentMonth = new Date().toISOString().slice(0, 7);
         Store.saveSettings(newSettings, currentMonth);
 
+        // 2. Salva su cloud con ID utente associato
         const currentUser = Auth.getCurrentUser();
+        if (currentUser) {
+            const cloudSettings = {
+                ...newSettings,
+                month: 'default',
+                userId: currentUser.id,
+                userEmail: currentUser.email
+            };
+            try {
+                await API.saveSettings(cloudSettings);
+                console.log('✅ Stipendio salvato su cloud per utente:', currentUser.id);
+            } catch (err) {
+                console.warn('⚠️ Errore salvataggio cloud stipendio:', err);
+            }
+        }
+
         if (currentUser && !currentUser.isPrimary) {
             currentUser.baseSalary = newSettings.baseSalary;
             currentUser.hourlyRate = newSettings.hourlyRate;
