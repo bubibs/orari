@@ -143,22 +143,26 @@ function getData(params) {
 
   // 3. Settings (Month Specific)
   const sheetSettings = getOrCreateSheet(ss, SHEET_SETTINGS);
-  const settingsRange = sheetSettings.getDataRange();
+  const expectedHeaders = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
+  ensureHeaders(sheetSettings, expectedHeaders);
+
+  // Read full expected header width to catch empty trailing columns (userId, userEmail)
+  const settingsRange = sheetSettings.getRange(1, 1, sheetSettings.getLastRow(), expectedHeaders.length);
   const valuesSettings = settingsRange.getValues();
   const displaySettings = settingsRange.getDisplayValues();
-  
+
   let settingsMap = {};
   if (valuesSettings && valuesSettings.length > 1) {
     const headersSettings = valuesSettings.shift();
     displaySettings.shift();
-    
+
     if (headersSettings && headersSettings.length > 0) {
         const numericFields = ['baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate'];
 
         valuesSettings.forEach((row, rowIndex) => {
             let s = {};
             headersSettings.forEach((h, i) => s[h] = row[i]);
-            
+
             if (s.month) {
                Object.keys(s).forEach(k => {
                    if (numericFields.includes(k)) {
@@ -444,10 +448,11 @@ function getSettingsMensili(params) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
 
-    const headers = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
-    ensureHeaders(sheet, headers);
+    const expectedHeaders = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
+    ensureHeaders(sheet, expectedHeaders);
 
-    const data = sheet.getDataRange().getValues();
+    // Read full expected header width to catch empty trailing columns (userId, userEmail)
+    const data = sheet.getRange(1, 1, sheet.getLastRow(), expectedHeaders.length).getValues();
     const month = params.month;
     const year = params.year;
     const userId = params.userId || '';
