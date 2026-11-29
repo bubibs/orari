@@ -413,7 +413,8 @@ function saveSettings(params) {
     const colIndex = {};
     currentHeaders.forEach((h, i) => { colIndex[h] = i; });
 
-    const data = sheet.getDataRange().getValues();
+    // Read full expected header width to catch empty trailing columns (userId, userEmail)
+    const data = sheet.getRange(1, 1, sheet.getLastRow(), expectedHeaders.length).getValues();
     // Find by month + year + userId combination (use header names)
     let rowIndex = -1;
     if (data.length > 1) {
