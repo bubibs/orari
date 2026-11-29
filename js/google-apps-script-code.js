@@ -402,11 +402,11 @@ function saveSettings(params) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
 
-    const headers = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
-    ensureHeaders(sheet, headers);
+    const expectedHeaders = ['month', 'year', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate', 'userId', 'userEmail'];
+    ensureHeaders(sheet, expectedHeaders);
 
-    // Get current headers to map column indices
-    const currentHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    // Get current headers - read full expected width to catch empty trailing columns
+    const currentHeaders = sheet.getRange(1, 1, 1, expectedHeaders.length).getValues()[0];
     const colIndex = {};
     currentHeaders.forEach((h, i) => { colIndex[h] = i; });
 
