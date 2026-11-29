@@ -104,8 +104,8 @@ export const Store = {
         // L'utente principale può modificare questi valori nelle impostazioni.
         // Solo baseSalary e hourlyRate possono essere modificati per utente singolo.
         const defaults = {
-            baseSalary: isPrimary ? 3480.76 : 0,
-            hourlyRate: isPrimary ? 17.23 : 0,
+            baseSalary: isPrimary ? 3480.76 : (Number(user?.baseSalary) || 0),
+            hourlyRate: isPrimary ? 17.23 : (Number(user?.hourlyRate) || 0),
             allowanceReturn: 30.00,
             allowanceOvernight: 60.00,
             allowanceForeign: 105.00,
@@ -114,11 +114,6 @@ export const Store = {
 
         // If settings found, merge with defaults to ensure all keys exist and are numeric
         if (settings) {
-            // Aggressive legacy purge (baseSalary 2000 or 1500)
-            if (settings.baseSalary === 2000 || settings.baseSalary === 1500) {
-                return defaults;
-            }
-
             const merged = { ...defaults, ...settings };
             // Ensure all values are numbers
             Object.keys(merged).forEach(k => {
@@ -176,8 +171,9 @@ export const Store = {
                     }
                 });
 
-                // 3. Aggressively purge "2000" defaults
-                if (allSettings['default']) {
+                // 3. Legacy purge only for primary user
+                const currentUser = window.Auth ? window.Auth.getCurrentUser() : null;
+                if ((!currentUser || currentUser.isPrimary) && allSettings['default']) {
                     const d = allSettings['default'];
                     if (Math.abs(d.baseSalary - 2000) < 1 || Math.abs(d.baseSalary - 1500) < 1) {
                         console.log("Purging legacy 2000 default settings during init.");
@@ -265,11 +261,9 @@ export const Store = {
             }
         }
 
-        // 2. Contacts (Merge by ID, condivisi per tutti gli utenti)
+        // 2. Contacts (Condivisi per tutti gli utenti; propagazione eliminazioni dal cloud)
         if (cloudData.contacts) {
-            let contactsList = cloudData.contacts;
-            // I contatti sono condivisi tra tutti gli utenti
-
+            const contactsList = cloudData.contacts;
             const local = this.getContacts();
             const cloud = contactsList.map(c => ({
                 id: String(c.id),
@@ -279,14 +273,14 @@ export const Store = {
                 number: c.number || '',
                 person: c.person,
                 phone: c.phone,
-                userId: c.userid || c.userId || ''
+                userId: c.userid || c.userId || '',
+                synced: true
             }));
 
-            const map = new Map();
-            local.forEach(c => map.set(String(c.id), c));
-            cloud.forEach(c => map.set(String(c.id), c));
+            const cloudIds = new Set(cloud.map(c => String(c.id)));
+            const unsyncedLocal = local.filter(c => c.synced === false && !cloudIds.has(String(c.id)));
 
-            this.set(this.KEYS.CONTACTS, Array.from(map.values()));
+            this.set(this.KEYS.CONTACTS, [...cloud, ...unsyncedLocal]);
         }
 
         // 3. Reports (Merge by ID con partizionamento multi-tenant)
@@ -360,7 +354,7 @@ export const Store = {
     addContact(contact) {
         const contacts = this.getContacts();
         contact.id = Date.now().toString();
-        // Assegna userId solo per l'utente primario, gli altri utenti hanno userId vuoto (contatti condivisi)
+        contact.synced = false;
         const user = (window.Auth || {}).getCurrentUser();
         if (user && user.isPrimary) {
             contact.userId = user.id;
@@ -374,12 +368,13 @@ export const Store = {
         if (user && user.isPrimary && !updatedContact.userId) {
             updatedContact.userId = user.id;
         }
-        const contacts = this.getContacts().map(c => c.id === updatedContact.id ? updatedContact : c);
+        updatedContact.synced = false;
+        const contacts = this.getContacts().map(c => String(c.id) === String(updatedContact.id) ? updatedContact : c);
         this.set(this.KEYS.CONTACTS, contacts);
     },
 
     deleteContact(id) {
-        const contacts = this.getContacts().filter(c => c.id !== id);
+        const contacts = this.getContacts().filter(c => String(c.id) !== String(id));
         this.set(this.KEYS.CONTACTS, contacts);
     },
 

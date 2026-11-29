@@ -343,6 +343,17 @@ const Views = {
                         </div>
                     </div>
 
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <div class="form-group">
+                            <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Stipendio Mensile (€)</label>
+                            <input type="number" id="reg-base-salary" step="0.01" min="0" placeholder="es. 1800.00" style="font-size:1rem; padding:12px;">
+                        </div>
+                        <div class="form-group">
+                            <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Paga Oraria (€/h)</label>
+                            <input type="number" id="reg-hourly-rate" step="0.01" min="0" placeholder="es. 12.50" style="font-size:1rem; padding:12px;">
+                        </div>
+                    </div>
+
                     <button type="submit" class="btn btn-primary" style="margin-top:16px; padding:14px; font-size:1rem;">
                         <i class="ph ph-check"></i> Registrati e Accedi
                     </button>
@@ -504,6 +515,15 @@ class App {
             : nameParts[0] || `user_${Date.now()}`;
         const email = `${username}@tecnosistem.com`;
 
+        const parseNumInput = (id) => {
+            const raw = document.getElementById(id)?.value;
+            if (!raw) return 0;
+            const n = parseFloat(String(raw).replace(',', '.'));
+            return isNaN(n) || n < 0 ? 0 : n;
+        };
+        const regBaseSalary = parseNumInput('reg-base-salary');
+        const regHourlyRate = parseNumInput('reg-hourly-rate');
+
         const res = await Auth.register({ name, username, email, password });
         if (!res.success) {
             this.showToast(res.error, 'error');
@@ -511,13 +531,18 @@ class App {
         }
 
         Store.init();
-        this.updateAuthUI(res.user);
+        if (regBaseSalary > 0 || regHourlyRate > 0) {
+            this.applyUserSalarySettings(regBaseSalary, regHourlyRate);
+        }
+        this.updateAuthUI(Auth.getCurrentUser() || res.user);
         this.navigate('home');
         this.showToast(`Benvenuto in Orari TS, ${res.user.name}!`, 'success');
         this.sync();
 
-        // Per nuovi utenti, avvia la configurazione guidata parametri stipendio (default 0)
-        this.showSalaryOnboardingModal(res.user);
+        // Se non inseriti in fase di registrazione, chiedi i parametri stipendio nel modale
+        if (regBaseSalary <= 0 && regHourlyRate <= 0) {
+            this.showSalaryOnboardingModal(res.user);
+        }
     }
 
     async handleFastLogin(username, password) {
@@ -938,6 +963,18 @@ class App {
             if (sortedDates.length > 0) earliestDateStr = sortedDates[0];
         }
 
+        let regDateStr = null;
+        const currentUser = Auth.getCurrentUser();
+        if (currentUser && !currentUser.isPrimary && currentUser.createdAt) {
+            const regD = new Date(currentUser.createdAt);
+            if (!isNaN(regD.getTime())) {
+                const ry = regD.getFullYear();
+                const rm = String(regD.getMonth() + 1).padStart(2, '0');
+                const rd = String(regD.getDate()).padStart(2, '0');
+                regDateStr = `${ry}-${rm}-${rd}`;
+            }
+        }
+
         const missingPastDays = [];
         const daysToCheck = (now.getDate() <= 7) ? 14 : Math.min(30, now.getDate());
 
@@ -947,6 +984,11 @@ class App {
             const cm = String(checkD.getMonth() + 1).padStart(2, '0');
             const cd = String(checkD.getDate()).padStart(2, '0');
             const dateStrCheck = `${cy}-${cm}-${cd}`;
+
+            // Non mostrare come "da compilare" i giorni precedenti alla registrazione dell'utente
+            if (regDateStr && dateStrCheck < regDateStr) {
+                break;
+            }
 
             // Do not check older than earliest report if outside current month
             if (earliestDateStr && dateStrCheck < earliestDateStr && i > now.getDate()) {
@@ -1400,7 +1442,7 @@ class App {
     }
 
     editContact(id) {
-        const c = Store.getContacts().find(x => x.id === id);
+        const c = Store.getContacts().find(x => String(x.id) === String(id));
         if (!c) return;
 
         document.getElementById('contact-form-title').innerText = "Modifica Contatto";
@@ -1423,7 +1465,7 @@ class App {
         document.getElementById('contact-cancel-edit').classList.add('hidden');
     }
 
-    handleContactSubmit(e) {
+    async handleContactSubmit(e) {
         e.preventDefault();
         const fd = new FormData(e.target);
         const contact = Object.fromEntries(fd.entries());
@@ -1439,7 +1481,13 @@ class App {
         this.renderContacts();
         this.cancelContactEdit();
 
-        API.saveContact(contact);
+        const res = await API.saveContact(contact);
+        if (res && res.success) {
+            const contacts = Store.getContacts().map(c =>
+                String(c.id) === String(contact.id) ? { ...c, synced: true } : c
+            );
+            Store.set(Store.KEYS.CONTACTS, contacts);
+        }
     }
 
     deleteContact(id) {
@@ -2056,17 +2104,17 @@ ${emailBody}`
         const currentMonth = document.getElementById('salary-month').value || new Date().toISOString().slice(0, 7);
         Store.saveSettings(settings, currentMonth); // Save to specific month!
 
-        // Sync settings to cloud (as requested "salvarli sul cloud")
-        // We'll pass the month as context if the API supports it, or just the whole settings blob?
-        // Current API.saveSettings likely expects the object. 
-        // We should probably update API to handle month-specific settings, 
-        // OR just save the "current view's" settings as general settings?
-        // User said: "conviene salvarli sul cloud".
-        // Let's modify the API.saveSettings to accept the whole blob or month. 
-        // For now, I will assume we send the *current month's* settings as the active ones, 
-        // or potentially a new endpoint. 
-        // Given constraints, I'll send it as generic settings for now to ensure at least some backup.
-        API._post('saveSettings', { month: currentMonth, ...settings });
+        const currentUser = Auth.getCurrentUser();
+        if (!currentUser || currentUser.isPrimary) {
+            API._post('saveSettings', { month: currentMonth, ...settings });
+        } else {
+            // Aggiorna i parametri base anche sul profilo utente locale
+            currentUser.baseSalary = settings.baseSalary;
+            currentUser.hourlyRate = settings.hourlyRate;
+            Auth.setCurrentUser(currentUser);
+            const users = Auth.getUsers().map(u => u.id === currentUser.id ? { ...u, baseSalary: settings.baseSalary, hourlyRate: settings.hourlyRate } : u);
+            Auth.saveUsers(users);
+        }
 
         this.toggleSettings();
         this.renderSalary(currentMonth);
@@ -2624,11 +2672,11 @@ ${emailBody}`
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:left;">
                         <div class="form-group" style="margin-bottom:10px;">
                             <label style="font-size:0.78rem; color:var(--text-muted);">Paga Base Mensile (€)</label>
-                            <input type="number" id="onb-base-salary" step="0.01" placeholder="Inserisci qui" value="0" style="font-size:0.9rem; padding:8px;">
+                            <input type="number" id="onb-base-salary" step="0.01" min="0" placeholder="es. 1800.00" value="" style="font-size:0.9rem; padding:8px;">
                         </div>
                         <div class="form-group" style="margin-bottom:10px;">
                             <label style="font-size:0.78rem; color:var(--text-muted);">Paga Oraria Base (€/h)</label>
-                            <input type="number" id="onb-hourly-rate" step="0.01" placeholder="Inserisci qui" value="0" style="font-size:0.9rem; padding:8px;">
+                            <input type="number" id="onb-hourly-rate" step="0.01" min="0" placeholder="es. 12.50" value="" style="font-size:0.9rem; padding:8px;">
                         </div>
                     </div>
 
@@ -2646,25 +2694,50 @@ ${emailBody}`
         container.appendChild(modalDiv);
     }
 
-    handleSaveOnboardingSalary(e) {
-        e.preventDefault();
-        const baseSalary = parseFloat(document.getElementById('onb-base-salary')?.value) || 0;
-        const hourlyRate = parseFloat(document.getElementById('onb-hourly-rate')?.value) || 0;
-
-        // Recupera i valori di default dall'admin per le altre indennità
-        const adminSettings = Store.getSettings('default');
+    applyUserSalarySettings(baseSalary, hourlyRate) {
+        const currentSettings = Store.getSettings('default');
         const newSettings = {
-            baseSalary,
-            hourlyRate,
-            allowanceReturn: adminSettings?.allowanceReturn || 0,
-            allowanceOvernight: adminSettings?.allowanceOvernight || 0,
-            allowanceForeign: adminSettings?.allowanceForeign || 0,
-            taxRate: adminSettings?.taxRate || 0
+            baseSalary: Number(baseSalary) || 0,
+            hourlyRate: Number(hourlyRate) || 0,
+            allowanceReturn: currentSettings?.allowanceReturn ?? 30.00,
+            allowanceOvernight: currentSettings?.allowanceOvernight ?? 60.00,
+            allowanceForeign: currentSettings?.allowanceForeign ?? 105.00,
+            taxRate: currentSettings?.taxRate ?? 27
         };
 
         Store.saveSettings(newSettings, 'default');
         const currentMonth = new Date().toISOString().slice(0, 7);
         Store.saveSettings(newSettings, currentMonth);
+
+        const currentUser = Auth.getCurrentUser();
+        if (currentUser && !currentUser.isPrimary) {
+            currentUser.baseSalary = newSettings.baseSalary;
+            currentUser.hourlyRate = newSettings.hourlyRate;
+            Auth.setCurrentUser(currentUser);
+            const users = Auth.getUsers().map(u =>
+                u.id === currentUser.id
+                    ? { ...u, baseSalary: newSettings.baseSalary, hourlyRate: newSettings.hourlyRate }
+                    : u
+            );
+            Auth.saveUsers(users);
+        }
+
+        if (this.currentView === 'salary' && !this.showAnnual) {
+            this.renderSalary(document.getElementById('salary-month')?.value || currentMonth);
+        }
+    }
+
+    handleSaveOnboardingSalary(e) {
+        e.preventDefault();
+        const parseVal = (id) => {
+            const raw = document.getElementById(id)?.value;
+            const n = parseFloat(String(raw || '0').replace(',', '.'));
+            return isNaN(n) || n < 0 ? 0 : n;
+        };
+        const baseSalary = parseVal('onb-base-salary');
+        const hourlyRate = parseVal('onb-hourly-rate');
+
+        this.applyUserSalarySettings(baseSalary, hourlyRate);
 
         document.getElementById('salary-onboarding-modal-overlay')?.remove();
         this.showToast('Parametri stipendio configurati con successo!', 'success');
