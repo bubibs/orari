@@ -850,7 +850,7 @@ const Auth = {
 
     // === MODULE: API ===
 const API = {
-    DEFAULT_ENDPOINT: 'https://script.google.com/macros/s/AKfycbxSaXufUiBRqRBUHW68erKaomLvzN8Hoxaelby4Dnq4_X3wKPsuS92Ueavor9uOYU6Xiw/exec',
+    DEFAULT_ENDPOINT: 'https://script.google.com/macros/s/AKfycbz_mZme6IkDGdyhSZsj0gX2QkXa2C5R5yg37VhwvM6j5wXRlRd83FimZVJ22vFlOf8DGA/exec',
 
     // Se l'utente ha configurato un proprio URL Google Apps Script personale, usa quello.
     // Altrimenti usa l'endpoint cloud principale aziendale.
@@ -912,50 +912,7 @@ const API = {
     deleteReport(id) { return this._post('deleteReport', { id }); },
     saveContact(contact) { return this._post('saveContact', contact); },
     deleteContact(id) { return this._post('deleteContact', { id }); },
-    updateContact(id, contact) { return this._post('updateContact', { id, ...contact }); },
     saveSettings(settings) { return this._post('saveSettings', settings); },
-
-    // Settings per user per month/year
-    saveSettingsMensili(month, year, settings) {
-        return this._post('saveSettingsMensili', { month, year, ...settings });
-    },
-
-    async getSettingsMensili(month, year) {
-        try {
-            const user = window.Auth ? window.Auth.getCurrentUser() : null;
-            let url = this.ENDPOINT + '?action=getSettingsMensili';
-            if (user) {
-                url += `&userId=${encodeURIComponent(user.id)}&userEmail=${encodeURIComponent(user.email || '')}&isPrimary=${user.isPrimary ? '1' : '0'}`;
-            }
-            url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
-
-            const response = await fetch(url);
-            if (!response.ok) return { success: false, error: 'Server ' + response.status };
-            const data = await response.json();
-            return { success: true, data };
-        } catch (error) {
-            console.error('getSettingsMensili failed:', error);
-            return { success: false, error: String(error) };
-        }
-    },
-
-    async getContacts() {
-        try {
-            const user = window.Auth ? window.Auth.getCurrentUser() : null;
-            let url = this.ENDPOINT + '?action=getData';
-            if (user) {
-                url += `&userId=${encodeURIComponent(user.id)}&userEmail=${encodeURIComponent(user.email || '')}&isPrimary=${user.isPrimary ? '1' : '0'}`;
-            }
-
-            const response = await fetch(url);
-            if (!response.ok) return { success: false, error: 'Server ' + response.status };
-            const data = await response.json();
-            return { success: true, data: data.contacts || [] };
-        } catch (error) {
-            console.error('getContacts failed:', error);
-            return { success: false, error: String(error) };
-        }
-    },
 
     // --- Gestione Utenti Cloud ---
     saveUser(user) { return this._post('saveUser', user); },
@@ -1002,6 +959,7 @@ const API = {
     }
 };
 
+
     // === MODULE: STORE ===
 const Store = {
     // Base Keys
@@ -1021,21 +979,9 @@ const Store = {
         if (key === this.KEYS.DAILY_QUOTE) return key;
 
         const user = window.Auth ? window.Auth.getCurrentUser() : null;
-
-        // Chiavi originali per l'utente primario (Fabio Sandrini)
-        // Garantisce il recupero immediato di tutti i dati storici e cloud già memorizzati
         if (!user || user.isPrimary) {
-            return key;
+            return key; // Chiavi originali per Fabio Sandrini
         }
-
-        // Per i contatti: sempre chiave condivisa per tutti gli utenti
-        // I contatti sono globali e non devono essere namespaced per utente
-        if (key === this.KEYS.CONTACTS) {
-            return key;
-        }
-
-        // Per tutti gli altri utenti e altre chiavi: chiave user-specific con il loro ID
-        // Es. tecnosistem_settings_user_abc
         return `${key}_${user.id}`;
     },
 
@@ -1105,20 +1051,30 @@ const Store = {
         const user = window.Auth ? window.Auth.getCurrentUser() : null;
         const isPrimary = !user || user.isPrimary;
 
-        // Tutti gli utenti partono con i valori di default dell'amministratore per le indennità e la tassa.
-        // L'utente principale può modificare questi valori nelle impostazioni.
-        // Solo baseSalary e hourlyRate possono essere modificati per utente singolo.
-        const defaults = {
-            baseSalary: isPrimary ? 3480.76 : (Number(user?.baseSalary) || 0),
-            hourlyRate: isPrimary ? 17.23 : (Number(user?.hourlyRate) || 0),
+        // Nuovi utenti partono rigorosamente con parametri a 0. L'utente principale mantiene i suoi parametri.
+        const defaults = isPrimary ? {
+            baseSalary: 3480.76,
+            hourlyRate: 17.23,
             allowanceReturn: 30.00,
             allowanceOvernight: 60.00,
             allowanceForeign: 105.00,
             taxRate: 27
+        } : {
+            baseSalary: 0,
+            hourlyRate: 0,
+            allowanceReturn: 0,
+            allowanceOvernight: 0,
+            allowanceForeign: 0,
+            taxRate: 0
         };
 
         // If settings found, merge with defaults to ensure all keys exist and are numeric
         if (settings) {
+            // Aggressive legacy purge (baseSalary 2000 or 1500)
+            if (settings.baseSalary === 2000 || settings.baseSalary === 1500) {
+                return defaults;
+            }
+
             const merged = { ...defaults, ...settings };
             // Ensure all values are numbers
             Object.keys(merged).forEach(k => {
@@ -1176,9 +1132,8 @@ const Store = {
                     }
                 });
 
-                // 3. Legacy purge only for primary user
-                const currentUser = window.Auth ? window.Auth.getCurrentUser() : null;
-                if ((!currentUser || currentUser.isPrimary) && allSettings['default']) {
+                // 3. Aggressively purge "2000" defaults
+                if (allSettings['default']) {
                     const d = allSettings['default'];
                     if (Math.abs(d.baseSalary - 2000) < 1 || Math.abs(d.baseSalary - 1500) < 1) {
                         console.log("Purging legacy 2000 default settings during init.");
@@ -1233,13 +1188,12 @@ const Store = {
             this.set(this.KEYS.DAILY_QUOTE, cloudData.quote);
         }
 
-        // 1. Settings (Cloud wins - gestisce sia admin che utenti non primari)
+        // 1. Settings (Cloud wins per utente primario, o personalizzati)
         if (cloudData.settings && Object.keys(cloudData.settings).length > 0) {
-            const current = this.get(this.KEYS.SETTINGS) || {};
-            const cleanSettings = { ...current };
-
             if (isPrimary) {
-                // Admin: processa tutte le impostazioni come prima
+                const current = this.get(this.KEYS.SETTINGS) || {};
+                const cleanSettings = { ...current };
+
                 if (cloudData.settings.baseSalary !== undefined && !cloudData.settings['default']) {
                     cleanSettings['default'] = { ...cleanSettings['default'], ...cloudData.settings };
                 } else {
@@ -1256,41 +1210,27 @@ const Store = {
                         };
                     });
                 }
-            } else if (user) {
-                // Utente non primario: processa SOLO le impostazioni specifiche per questo utente
-                // Le chiavi dal cloud hanno formato "month_userId" per utenti specifici
-                Object.entries(cloudData.settings).forEach(([rawKey, val]) => {
-                    // Cerca chiavi che corrispondono all'utente corrente
-                    const userSuffix = `_${user.id}`;
-                    if (rawKey.endsWith(userSuffix) || (rawKey === 'default' && !user.isPrimary)) {
-                        // Estrae il mese dalla chiave composta
-                        const monthKey = rawKey.replace(userSuffix, '');
-                        const normKey = this.normalizeMonthKey(monthKey, val);
-                        const parsedVal = {};
-                        Object.keys(val).forEach(k => {
-                            let num = parseFloat(val[k]);
-                            parsedVal[k] = isNaN(num) ? val[k] : num;
-                        });
-                        cleanSettings[normKey] = {
-                            ...(cleanSettings[normKey] || {}),
-                            ...parsedVal
-                        };
+
+                Object.keys(cleanSettings).forEach(k => {
+                    if (k !== 'default' && !k.match(/^\d{4}-\d{2}$/)) {
+                        delete cleanSettings[k];
                     }
                 });
+
+                this.set(this.KEYS.SETTINGS, cleanSettings);
             }
-
-            Object.keys(cleanSettings).forEach(k => {
-                if (k !== 'default' && !k.match(/^\d{4}-\d{2}$/)) {
-                    delete cleanSettings[k];
-                }
-            });
-
-            this.set(this.KEYS.SETTINGS, cleanSettings);
         }
 
-        // 2. Contacts (Condivisi per tutti gli utenti; propagazione eliminazioni dal cloud)
+        // 2. Contacts (Merge by ID, filtrati per utente se non primario)
         if (cloudData.contacts) {
-            const contactsList = cloudData.contacts;
+            let contactsList = cloudData.contacts;
+            if (!isPrimary && user) {
+                // Per gli altri utenti: prendi solo i contatti salvati con il loro userId
+                contactsList = contactsList.filter(c => 
+                    c.userid && String(c.userid) === String(user.id)
+                );
+            }
+
             const local = this.getContacts();
             const cloud = contactsList.map(c => ({
                 id: String(c.id),
@@ -1300,14 +1240,14 @@ const Store = {
                 number: c.number || '',
                 person: c.person,
                 phone: c.phone,
-                userId: c.userid || c.userId || '',
-                synced: true
+                userId: c.userid || c.userId || ''
             }));
 
-            const cloudIds = new Set(cloud.map(c => String(c.id)));
-            const unsyncedLocal = local.filter(c => c.synced === false && !cloudIds.has(String(c.id)));
+            const map = new Map();
+            local.forEach(c => map.set(String(c.id), c));
+            cloud.forEach(c => map.set(String(c.id), c));
 
-            this.set(this.KEYS.CONTACTS, [...cloud, ...unsyncedLocal]);
+            this.set(this.KEYS.CONTACTS, Array.from(map.values()));
         }
 
         // 3. Reports (Merge by ID con partizionamento multi-tenant)
@@ -1379,29 +1319,27 @@ const Store = {
     },
 
     addContact(contact) {
-        const contacts = this.getContacts();
-        contact.id = Date.now().toString();
-        contact.synced = false;
         const user = (window.Auth || {}).getCurrentUser();
-        if (user && user.isPrimary) {
+        if (user) {
             contact.userId = user.id;
         }
+        const contacts = this.getContacts();
+        contact.id = Date.now().toString();
         contacts.push(contact);
         this.set(this.KEYS.CONTACTS, contacts);
     },
 
     updateContact(updatedContact) {
         const user = (window.Auth || {}).getCurrentUser();
-        if (user && user.isPrimary && !updatedContact.userId) {
+        if (user && !updatedContact.userId) {
             updatedContact.userId = user.id;
         }
-        updatedContact.synced = false;
-        const contacts = this.getContacts().map(c => String(c.id) === String(updatedContact.id) ? updatedContact : c);
+        const contacts = this.getContacts().map(c => c.id === updatedContact.id ? updatedContact : c);
         this.set(this.KEYS.CONTACTS, contacts);
     },
 
     deleteContact(id) {
-        const contacts = this.getContacts().filter(c => String(c.id) !== String(id));
+        const contacts = this.getContacts().filter(c => c.id !== id);
         this.set(this.KEYS.CONTACTS, contacts);
     },
 
@@ -2664,17 +2602,6 @@ const Views = {
                         </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                        <div class="form-group">
-                            <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Stipendio Mensile (€)</label>
-                            <input type="number" id="reg-base-salary" step="0.01" min="0" placeholder="es. 1800.00" style="font-size:1rem; padding:12px;">
-                        </div>
-                        <div class="form-group">
-                            <label style="font-size:0.85rem; color:var(--text-muted); display:block; margin-bottom:6px;">Paga Oraria (€/h)</label>
-                            <input type="number" id="reg-hourly-rate" step="0.01" min="0" placeholder="es. 12.50" style="font-size:1rem; padding:12px;">
-                        </div>
-                    </div>
-
                     <button type="submit" class="btn btn-primary" style="margin-top:16px; padding:14px; font-size:1rem;">
                         <i class="ph ph-check"></i> Registrati e Accedi
                     </button>
@@ -2836,15 +2763,6 @@ class App {
             : nameParts[0] || `user_${Date.now()}`;
         const email = `${username}@tecnosistem.com`;
 
-        const parseNumInput = (id) => {
-            const raw = document.getElementById(id)?.value;
-            if (!raw) return 0;
-            const n = parseFloat(String(raw).replace(',', '.'));
-            return isNaN(n) || n < 0 ? 0 : n;
-        };
-        const regBaseSalary = parseNumInput('reg-base-salary');
-        const regHourlyRate = parseNumInput('reg-hourly-rate');
-
         const res = await Auth.register({ name, username, email, password });
         if (!res.success) {
             this.showToast(res.error, 'error');
@@ -2852,18 +2770,13 @@ class App {
         }
 
         Store.init();
-        if (regBaseSalary > 0 || regHourlyRate > 0) {
-            this.applyUserSalarySettings(regBaseSalary, regHourlyRate);
-        }
-        this.updateAuthUI(Auth.getCurrentUser() || res.user);
+        this.updateAuthUI(res.user);
         this.navigate('home');
         this.showToast(`Benvenuto in Orari TS, ${res.user.name}!`, 'success');
         this.sync();
 
-        // Se non inseriti in fase di registrazione, chiedi i parametri stipendio nel modale
-        if (regBaseSalary <= 0 && regHourlyRate <= 0) {
-            this.showSalaryOnboardingModal(res.user);
-        }
+        // Per nuovi utenti, avvia la configurazione guidata parametri stipendio (default 0)
+        this.showSalaryOnboardingModal(res.user);
     }
 
     async handleFastLogin(username, password) {
@@ -3284,18 +3197,6 @@ class App {
             if (sortedDates.length > 0) earliestDateStr = sortedDates[0];
         }
 
-        let regDateStr = null;
-        const currentUser = Auth.getCurrentUser();
-        if (currentUser && !currentUser.isPrimary && currentUser.createdAt) {
-            const regD = new Date(currentUser.createdAt);
-            if (!isNaN(regD.getTime())) {
-                const ry = regD.getFullYear();
-                const rm = String(regD.getMonth() + 1).padStart(2, '0');
-                const rd = String(regD.getDate()).padStart(2, '0');
-                regDateStr = `${ry}-${rm}-${rd}`;
-            }
-        }
-
         const missingPastDays = [];
         const daysToCheck = (now.getDate() <= 7) ? 14 : Math.min(30, now.getDate());
 
@@ -3305,11 +3206,6 @@ class App {
             const cm = String(checkD.getMonth() + 1).padStart(2, '0');
             const cd = String(checkD.getDate()).padStart(2, '0');
             const dateStrCheck = `${cy}-${cm}-${cd}`;
-
-            // Non mostrare come "da compilare" i giorni precedenti alla registrazione dell'utente
-            if (regDateStr && dateStrCheck < regDateStr) {
-                break;
-            }
 
             // Do not check older than earliest report if outside current month
             if (earliestDateStr && dateStrCheck < earliestDateStr && i > now.getDate()) {
@@ -3474,8 +3370,6 @@ class App {
             container.id = 'toast-container';
             container.style.setProperty('position', 'fixed');
             container.style.setProperty('top', '100px');
-            container.style.setProperty('left', '50%');
-            container.style.setProperty('transform', 'translateX(-50%)');
             container.style.setProperty('z-index', '2147483647');
             container.style.setProperty('display', 'flex');
             container.style.setProperty('flex-direction', 'column');
@@ -3763,7 +3657,7 @@ class App {
     }
 
     editContact(id) {
-        const c = Store.getContacts().find(x => String(x.id) === String(id));
+        const c = Store.getContacts().find(x => x.id === id);
         if (!c) return;
 
         document.getElementById('contact-form-title').innerText = "Modifica Contatto";
@@ -3786,7 +3680,7 @@ class App {
         document.getElementById('contact-cancel-edit').classList.add('hidden');
     }
 
-    async handleContactSubmit(e) {
+    handleContactSubmit(e) {
         e.preventDefault();
         const fd = new FormData(e.target);
         const contact = Object.fromEntries(fd.entries());
@@ -3802,13 +3696,7 @@ class App {
         this.renderContacts();
         this.cancelContactEdit();
 
-        const res = await API.saveContact(contact);
-        if (res && res.success) {
-            const contacts = Store.getContacts().map(c =>
-                String(c.id) === String(contact.id) ? { ...c, synced: true } : c
-            );
-            Store.set(Store.KEYS.CONTACTS, contacts);
-        }
+        API.saveContact(contact);
     }
 
     deleteContact(id) {
@@ -4425,17 +4313,17 @@ ${emailBody}`
         const currentMonth = document.getElementById('salary-month').value || new Date().toISOString().slice(0, 7);
         Store.saveSettings(settings, currentMonth); // Save to specific month!
 
-        const currentUser = Auth.getCurrentUser();
-        if (!currentUser || currentUser.isPrimary) {
-            API._post('saveSettings', { month: currentMonth, ...settings });
-        } else {
-            // Aggiorna i parametri base anche sul profilo utente locale
-            currentUser.baseSalary = settings.baseSalary;
-            currentUser.hourlyRate = settings.hourlyRate;
-            Auth.setCurrentUser(currentUser);
-            const users = Auth.getUsers().map(u => u.id === currentUser.id ? { ...u, baseSalary: settings.baseSalary, hourlyRate: settings.hourlyRate } : u);
-            Auth.saveUsers(users);
-        }
+        // Sync settings to cloud (as requested "salvarli sul cloud")
+        // We'll pass the month as context if the API supports it, or just the whole settings blob?
+        // Current API.saveSettings likely expects the object. 
+        // We should probably update API to handle month-specific settings, 
+        // OR just save the "current view's" settings as general settings?
+        // User said: "conviene salvarli sul cloud".
+        // Let's modify the API.saveSettings to accept the whole blob or month. 
+        // For now, I will assume we send the *current month's* settings as the active ones, 
+        // or potentially a new endpoint. 
+        // Given constraints, I'll send it as generic settings for now to ensure at least some backup.
+        API._post('saveSettings', { month: currentMonth, ...settings });
 
         this.toggleSettings();
         this.renderSalary(currentMonth);
@@ -4504,14 +4392,8 @@ ${emailBody}`
             irpef = (2333 * 0.23) + ((4166 - 2333) * 0.35) + ((taxable - 4166) * 0.43);
         }
 
-        // Deductions: 150€ max personal allowance, phased out as taxable increases above 2000€
-        // Only apply deduction when there's actual taxable income (not when lordo = 0)
-        let deductions = 0;
-        if (taxable > 0 && taxable <= 2000) {
-            deductions = 150;
-        } else if (taxable > 2000) {
-            deductions = Math.max(0, 150 - ((taxable - 2000) * 0.05));
-        }
+        // Deductions
+        const deductions = Math.max(0, 150 - ((taxable - 2000) * 0.05));
         const addizionali = taxable * 0.02;
         const netto = taxable - irpef - addizionali + deductions;
 
@@ -4966,11 +4848,6 @@ ${emailBody}`
     showSalaryOnboardingModal(user) {
         if (!user || user.isPrimary) return;
 
-        // Recupera i valori di default dall'admin
-        const adminSettings = Store.getSettings('default');
-        const adminBaseSalary = adminSettings?.baseSalary || 0;
-        const adminHourlyRate = adminSettings?.hourlyRate || 0;
-
         document.getElementById('salary-onboarding-modal-overlay')?.remove();
         const container = document.getElementById('user-modal-container') || document.body;
         const modalDiv = document.createElement('div');
@@ -4985,7 +4862,7 @@ ${emailBody}`
                     </div>
                     <h3 style="margin:0; font-size:1.2rem; color:var(--text); font-weight:700;">Configurazione Stipendio</h3>
                     <p style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">
-                        Benvenuto <strong>${user.name || user.username}</strong>! Inserisci i tuoi parametri di calcolo orario. Le altre indennità prenderanno il valore impostato dall'amministratore.
+                        Benvenuto <strong>${user.name || user.username}</strong>! I tuoi parametri di calcolo sono attualmente impostati a <strong>0.00 €</strong>. Puoi configurarli ora o modificarli in seguito dalla sezione Stipendio.
                     </p>
                 </div>
 
@@ -4993,11 +4870,27 @@ ${emailBody}`
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:left;">
                         <div class="form-group" style="margin-bottom:10px;">
                             <label style="font-size:0.78rem; color:var(--text-muted);">Paga Base Mensile (€)</label>
-                            <input type="number" id="onb-base-salary" step="0.01" min="0" placeholder="es. 1800.00" value="" style="font-size:0.9rem; padding:8px;">
+                            <input type="number" id="onb-base-salary" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
                         </div>
                         <div class="form-group" style="margin-bottom:10px;">
                             <label style="font-size:0.78rem; color:var(--text-muted);">Paga Oraria Base (€/h)</label>
-                            <input type="number" id="onb-hourly-rate" step="0.01" min="0" placeholder="es. 12.50" value="" style="font-size:0.9rem; padding:8px;">
+                            <input type="number" id="onb-hourly-rate" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label style="font-size:0.78rem; color:var(--text-muted);">Diaria Rientro (€)</label>
+                            <input type="number" id="onb-allowance-return" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label style="font-size:0.78rem; color:var(--text-muted);">Diaria Notte (€)</label>
+                            <input type="number" id="onb-allowance-overnight" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label style="font-size:0.78rem; color:var(--text-muted);">Diaria Estero (€)</label>
+                            <input type="number" id="onb-allowance-foreign" step="0.01" placeholder="0.00" value="0.00" style="font-size:0.9rem; padding:8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label style="font-size:0.78rem; color:var(--text-muted);">Aliquota Tasse (%)</label>
+                            <input type="number" id="onb-tax-rate" step="0.1" placeholder="0" value="0" style="font-size:0.9rem; padding:8px;">
                         </div>
                     </div>
 
@@ -5006,7 +4899,7 @@ ${emailBody}`
                             <i class="ph ph-check-circle"></i> Salva Parametri Personali
                         </button>
                         <button type="button" class="btn" style="background:rgba(255,255,255,0.08); font-size:0.85rem; padding:9px;" onclick="document.getElementById('salary-onboarding-modal-overlay').remove()">
-                            Salta per ora (usa valori 0.00 €)
+                            Salta per ora (lascia a 0.00 €)
                         </button>
                     </div>
                 </form>
@@ -5015,67 +4908,27 @@ ${emailBody}`
         container.appendChild(modalDiv);
     }
 
-    async applyUserSalarySettings(baseSalary, hourlyRate) {
-        const currentSettings = Store.getSettings('default');
+    handleSaveOnboardingSalary(e) {
+        e.preventDefault();
+        const baseSalary = parseFloat(document.getElementById('onb-base-salary')?.value) || 0;
+        const hourlyRate = parseFloat(document.getElementById('onb-hourly-rate')?.value) || 0;
+        const allowanceReturn = parseFloat(document.getElementById('onb-allowance-return')?.value) || 0;
+        const allowanceOvernight = parseFloat(document.getElementById('onb-allowance-overnight')?.value) || 0;
+        const allowanceForeign = parseFloat(document.getElementById('onb-allowance-foreign')?.value) || 0;
+        const taxRate = parseFloat(document.getElementById('onb-tax-rate')?.value) || 0;
+
         const newSettings = {
-            baseSalary: Number(baseSalary) || 0,
-            hourlyRate: Number(hourlyRate) || 0,
-            allowanceReturn: currentSettings?.allowanceReturn ?? 30.00,
-            allowanceOvernight: currentSettings?.allowanceOvernight ?? 60.00,
-            allowanceForeign: currentSettings?.allowanceForeign ?? 105.00,
-            taxRate: currentSettings?.taxRate ?? 27
+            baseSalary,
+            hourlyRate,
+            allowanceReturn,
+            allowanceOvernight,
+            allowanceForeign,
+            taxRate
         };
 
-        // 1. Salva su localStorage (per accesso istantaneo)
         Store.saveSettings(newSettings, 'default');
         const currentMonth = new Date().toISOString().slice(0, 7);
         Store.saveSettings(newSettings, currentMonth);
-
-        // 2. Salva su cloud con ID utente associato
-        const currentUser = Auth.getCurrentUser();
-        if (currentUser) {
-            const cloudSettings = {
-                ...newSettings,
-                month: 'default',
-                userId: currentUser.id,
-                userEmail: currentUser.email
-            };
-            try {
-                await API.saveSettings(cloudSettings);
-                console.log('✅ Stipendio salvato su cloud per utente:', currentUser.id);
-            } catch (err) {
-                console.warn('⚠️ Errore salvataggio cloud stipendio:', err);
-            }
-        }
-
-        if (currentUser && !currentUser.isPrimary) {
-            currentUser.baseSalary = newSettings.baseSalary;
-            currentUser.hourlyRate = newSettings.hourlyRate;
-            Auth.setCurrentUser(currentUser);
-            const users = Auth.getUsers().map(u =>
-                u.id === currentUser.id
-                    ? { ...u, baseSalary: newSettings.baseSalary, hourlyRate: newSettings.hourlyRate }
-                    : u
-            );
-            Auth.saveUsers(users);
-        }
-
-        if (this.currentView === 'salary' && !this.showAnnual) {
-            this.renderSalary(document.getElementById('salary-month')?.value || currentMonth);
-        }
-    }
-
-    handleSaveOnboardingSalary(e) {
-        e.preventDefault();
-        const parseVal = (id) => {
-            const raw = document.getElementById(id)?.value;
-            const n = parseFloat(String(raw || '0').replace(',', '.'));
-            return isNaN(n) || n < 0 ? 0 : n;
-        };
-        const baseSalary = parseVal('onb-base-salary');
-        const hourlyRate = parseVal('onb-hourly-rate');
-
-        this.applyUserSalarySettings(baseSalary, hourlyRate);
 
         document.getElementById('salary-onboarding-modal-overlay')?.remove();
         this.showToast('Parametri stipendio configurati con successo!', 'success');

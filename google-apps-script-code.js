@@ -137,27 +137,29 @@ function getData(params) {
       return c;
     });
 
-    // Rubrica condivisa per tutti gli utenti (compreso l'amministratore)
+    if (!isPrimary && userId) {
+      contacts = contacts.filter(c => String(c.user || c.userId || '') === String(userId));
+    }
   }
 
-  // 3. Settings (Month Specific + Per Utente)
+  // 3. Settings (Month Specific)
   const sheetSettings = getOrCreateSheet(ss, SHEET_SETTINGS);
   const settingsRange = sheetSettings.getDataRange();
   const valuesSettings = settingsRange.getValues();
   const displaySettings = settingsRange.getDisplayValues();
-
+  
   let settingsMap = {};
   if (valuesSettings && valuesSettings.length > 1) {
     const headersSettings = valuesSettings.shift();
     displaySettings.shift();
-
+    
     if (headersSettings && headersSettings.length > 0) {
         const numericFields = ['baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate'];
 
         valuesSettings.forEach((row, rowIndex) => {
             let s = {};
             headersSettings.forEach((h, i) => s[h] = row[i]);
-
+            
             if (s.month) {
                Object.keys(s).forEach(k => {
                    if (numericFields.includes(k)) {
@@ -166,25 +168,10 @@ function getData(params) {
                        s[k] = isNaN(n) ? (parseFloat(s[k]) || 0) : n;
                    }
                });
-               // Crea chiave composta month_userId per supporto multi-utente
-               const settingKey = s.userId ? `${s.month}_${s.userId}` : s.month;
-               settingsMap[settingKey] = s;
+               settingsMap[s.month] = s;
             }
         });
     }
-  }
-
-  // Per utenti non primari: aggiungi le impostazioni specifiche dell'utente se non presenti
-  // L'admin ha le impostazioni 'default' (senza userId) che servono come fallback
-  if (userId && isPrimary === false) {
-      // Se l'utente ha impostazioni specifiche per il mese corrente, le usa
-      // Altrimenti usa 'default' dell'admin come fallback
-      Object.keys(settingsMap).forEach(key => {
-          const setting = settingsMap[key];
-          if (setting.userId === userId && setting.month !== 'default') {
-              // Impostazione specifica utente per mese - OK
-          }
-      });
   }
 
   // AUTO-INJECT DEFAULTS IF MISSING
@@ -355,16 +342,13 @@ function deleteContact(params) {
 function saveSettings(params) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getOrCreateSheet(ss, SHEET_SETTINGS);
-
-    // Aggiungiamo userId per supportare impostazioni per utente
-    const headers = ['month', 'userId', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate'];
+    
+    const headers = ['month', 'baseSalary', 'hourlyRate', 'allowanceReturn', 'allowanceOvernight', 'allowanceForeign', 'taxRate'];
     ensureHeaders(sheet, headers);
-
+    
     const data = sheet.getDataRange().getValues();
-    // Cerca per month + userId (per utenti non primari) o solo month (per admin/default)
-    const userId = params.userId || '';
-    let rowIndex = data.findIndex(r => r[0] == params.month && (r[1] == userId || (userId === '' && (r[1] === '' || r[1] === undefined))));
-
+    let rowIndex = data.findIndex(r => r[0] == params.month);
+    
     const parseNum = (v) => {
         if (v === undefined || v === null || v === '') return 0;
         let n = parseFloat(String(v).replace(',', '.'));
@@ -373,7 +357,6 @@ function saveSettings(params) {
 
     const row = [
         params.month,
-        userId,
         parseNum(params.baseSalary),
         parseNum(params.hourlyRate),
         parseNum(params.allowanceReturn),
@@ -387,7 +370,7 @@ function saveSettings(params) {
     } else {
         sheet.appendRow(row);
     }
-
+    
     return ContentService.createTextOutput(JSON.stringify({success:true})).setMimeType(ContentService.MimeType.JSON);
 }
 

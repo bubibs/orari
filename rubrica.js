@@ -29,27 +29,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function loadContacts() {
     const contactsList = document.getElementById('contactsList');
-
+    
     try {
         const result = await API.getContacts();
         const contacts = result.data || [];
-
-        // Normalize contact fields (cloud uses company/person/city/street/number, local uses azienda/referente/citta/via)
-        const normalizedContacts = contacts.map(c => ({
-            ...c,
-            azienda: c.azienda || c.company || '',
-            referente: c.referente || c.person || '',
-            citta: c.citta || c.city || '',
-            via: c.via || c.street || '',
-            telefono: c.telefono || c.phone || ''
-        }));
         
-        if (normalizedContacts.length === 0) {
+        if (contacts.length === 0) {
             contactsList.innerHTML = '<p style="color: #666;">Nessun contatto salvato</p>';
             return;
         }
-
-        contactsList.innerHTML = normalizedContacts.map(contact => {
+        
+        contactsList.innerHTML = contacts.map(contact => {
             const indirizzoCompleto = [contact.citta, contact.via].filter(Boolean).join(', ');
             const indirizzoMaps = [contact.citta, contact.via].filter(Boolean).join(' ');
             
@@ -83,17 +73,16 @@ async function loadContact(id) {
             showNotification('Errore nel caricamento dei contatti', 'error');
             return;
         }
-
+        
         const contact = result.data.find(c => String(c.id) === String(id));
-
+        
         if (contact) {
-            // Normalize fields
-            document.getElementById('azienda').value = contact.azienda || contact.company || '';
-            document.getElementById('citta').value = contact.citta || contact.city || '';
-            document.getElementById('via').value = contact.via || contact.street || '';
-            document.getElementById('referente').value = contact.referente || contact.person || '';
-            document.getElementById('telefono').value = contact.telefono || contact.phone || '';
-
+            document.getElementById('azienda').value = contact.azienda || '';
+            document.getElementById('citta').value = contact.citta || '';
+            document.getElementById('via').value = contact.via || '';
+            document.getElementById('referente').value = contact.referente || '';
+            document.getElementById('telefono').value = contact.telefono || '';
+            
             // Change button text
             document.getElementById('saveContactButton').textContent = 'Aggiorna Contatto';
         } else {
@@ -136,11 +125,11 @@ async function saveContact() {
     }
     
     const contactData = {
-        company: document.getElementById('azienda').value,
-        city: document.getElementById('citta').value,
-        street: document.getElementById('via').value,
-        person: document.getElementById('referente').value,
-        phone: document.getElementById('telefono').value
+        azienda: document.getElementById('azienda').value,
+        citta: document.getElementById('citta').value,
+        via: document.getElementById('via').value,
+        referente: document.getElementById('referente').value,
+        telefono: document.getElementById('telefono').value
     };
     
     if (editingContactId) {
