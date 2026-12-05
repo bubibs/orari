@@ -313,24 +313,25 @@ export const Store = {
                 const getVal = (aliases) => {
                     for (let a of aliases) {
                         const normA = a.toLowerCase().replace(/[^a-z0-9]/g, '');
-                        if (r[normA] !== undefined) return r[normA];
+                        const val = r[normA];
+                        if (val !== undefined && val !== null && val !== '') return val;
                     }
                     return undefined;
                 };
 
                 return {
                     id: String(r.id || getVal(['id'])),
-                    date: r.date ? new Date(r.date).toISOString().split('T')[0] : '',
-                    type: r.type || getVal(['tipo', 'lavoro']),
-                    location: r.location || getVal(['luogo', 'azienda', 'cliente']),
-                    startTime: r.starttime || getVal(['inizio', 'start', 'oraInizio']),
-                    endTime: r.endtime || getVal(['fine', 'end', 'oraFine']),
-                    totalHours: String(parseNum(r.totalhours || getVal(['ore', 'totale', 'hours', 'totalhours']))),
-                    overtime: r.overtime || getVal(['straordinari', 'straord', 'ot', 'overtime']),
+                    date: getVal(['date', 'data']) ? new Date(getVal(['date', 'data'])).toISOString().split('T')[0] : '',
+                    type: r.type || getVal(['tipo', 'lavoro', 'tipolavoro']),
+                    location: r.location || getVal(['luogo', 'azienda', 'cliente', 'luogointervento', 'luogodintervento']),
+                    startTime: r.starttime || getVal(['inizio', 'start', 'orainizio', 'oraInizio']),
+                    endTime: r.endtime || getVal(['fine', 'end', 'orafine', 'oraFine']),
+                    totalHours: String(parseNum(r.totalhours || getVal(['ore', 'totale', 'hours', 'totalhours', 'oretotali', 'oreTotali']))),
+                    overtime: r.overtime || getVal(['straordinari', 'straord', 'ot', 'overtime', 'orestraordinarie', 'oreStraordinarie']),
                     overtime25: String(parseNum(r.overtime25 || getVal(['overtime25', 'straord25', 'ot25', 'extra25', 'straordinari25', 'overtime25percent']))),
                     overtime50: String(parseNum(r.overtime50 || getVal(['overtime50', 'straord50', 'ot50', 'extra50', 'straordinari50', 'overtime50percent']))),
-                    absence: r.absence || getVal(['assenza', 'ferie', 'malattia']),
-                    lunchBreak: (r.lunchbreak !== undefined ? r.lunchbreak : getVal(['mensa', 'pausa', 'lunch'])) === true || r.lunchbreak === 'true',
+                    absence: r.absence || getVal(['assenza', 'ferie', 'malattia', 'permesso']),
+                    lunchBreak: (r.lunchbreak !== undefined ? r.lunchbreak : getVal(['mensa', 'pausa', 'lunch', 'pausamensa'])) === true || r.lunchbreak === 'true',
                     notes: r.notes || getVal(['note', 'descr', 'descrizione']),
                     userId: r.userid || r.user || r.userId || '',
                     userEmail: r.useremail || r.userEmail || '',
