@@ -3791,7 +3791,7 @@ class App {
             const type = r.type ? r.type.toUpperCase() : '';
             let displayType = type;
             let displayLoc = r.location || '';
-            const noteLower = (r.notes || '').toLowerCase();
+            const noteLower = String(r.notes || '').toLowerCase();
             const locLower = (r.location || '').toLowerCase();
             const typeLower = (r.type || '').toLowerCase();
             const absenceVal = r.absence ? String(r.absence).trim().toLowerCase() : '';
@@ -4092,7 +4092,7 @@ ${emailBody}`
 
         // Determine Status/Badge (Case Insensitive & Smart Detection)
         const typeNorm = (r.type || '').trim().toUpperCase();
-        const noteLower = (r.notes || '').toLowerCase();
+        const noteLower = String(r.notes || '').toLowerCase();
 
         // Treat as Absence if:
         // 1. Explicitly marked as absence (boolean)
