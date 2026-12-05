@@ -9,11 +9,40 @@ const Storage = {
         LAST_BACKUP: 'tecnosistem_last_backup'
     },
 
+    // Helper to get field value supporting both naming conventions (legacy Italian and new English)
+    getVal(report, ...aliases) {
+        for (const a of aliases) {
+            if (report[a] !== undefined && report[a] !== null && report[a] !== '') {
+                return report[a];
+            }
+        }
+        return null;
+    },
+
+    // Normalize a report to have both Italian and English field names
+    normalizeReport(report) {
+        return {
+            ...report,
+            // Italian fields (legacy) - ensure they exist for backward compatibility
+            data: this.getVal(report, 'data', 'date'),
+            tipoLavoro: this.getVal(report, 'tipoLavoro', 'type'),
+            assenza: this.getVal(report, 'assenza', 'absence'),
+            oraInizio: this.getVal(report, 'oraInizio', 'startTime'),
+            oraFine: this.getVal(report, 'oraFine', 'endTime'),
+            oreTotali: this.getVal(report, 'oreTotali', 'totalHours'),
+            oreStraordinarie: this.getVal(report, 'oreStraordinarie', 'overtime', 'overtime25', 'overtime50'),
+            luogoIntervento: this.getVal(report, 'luogoIntervento', 'location'),
+            note: this.getVal(report, 'note', 'notes'),
+            pausaMensa: this.getVal(report, 'pausaMensa', 'lunchBreak'),
+        };
+    },
+
     // Reports
     getReports() {
         try {
             const data = localStorage.getItem(this.KEYS.REPORTS);
-            return data ? JSON.parse(data) : [];
+            const reports = data ? JSON.parse(data) : [];
+            return reports.map(r => this.normalizeReport(r));
         } catch (error) {
             console.error('Error loading reports:', error);
             return [];
