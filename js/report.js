@@ -152,25 +152,27 @@ function calculateHours() {
 
 async function loadContacts() {
     try {
-        const result = await API.getContacts();
+        const contacts = Storage.getContacts();
         const datalist = document.getElementById('luoghiList');
-        
+
         if (!datalist) {
             console.error('datalist element not found');
             return;
         }
-        
+
         datalist.innerHTML = '';
-        
-        if (result && result.success && result.data && result.data.length > 0) {
-            result.data.forEach(contact => {
-                if (contact.azienda) {
+
+        if (contacts && contacts.length > 0) {
+            contacts.forEach(contact => {
+                // Support both 'company' and 'azienda' field names
+                const companyName = contact.company || contact.azienda;
+                if (companyName) {
                     const option = document.createElement('option');
-                    option.value = contact.azienda;
+                    option.value = companyName;
                     datalist.appendChild(option);
                 }
             });
-            console.log(`Loaded ${result.data.length} contacts for autocomplete`);
+            console.log(`Loaded ${contacts.length} contacts for autocomplete`);
         } else {
             console.log('No contacts found for autocomplete');
         }
@@ -181,9 +183,8 @@ async function loadContacts() {
 
 async function loadReport(id) {
     try {
-        const result = await API.getReportById(id);
-        if (result && result.success && result.data) {
-            const report = result.data;
+        const report = Storage.getReportById(id);
+        if (report) {
             document.getElementById('data').value = report.data || '';
             document.getElementById('tipoLavoro').value = report.tipoLavoro || '';
             document.getElementById('assenza').value = report.assenza || '';
@@ -261,8 +262,7 @@ async function saveReport() {
         const [year, month] = reportData.data.split('-').map(Number);
         
         // Get settings for this month/year
-        const settingsResult = await API.getSettingsMensili(month, year);
-        const settings = settingsResult.data || {};
+        const settings = Storage.getSettingsMensili(month, year) || {};
         
         // Add settings values to report data (these are the settings used for this report)
         reportData.settingsSnapshot = {
@@ -275,13 +275,8 @@ async function saveReport() {
             year: year
         };
         
-        // Save report
-        let result;
-        if (editingReportId) {
-            result = await API.updateReport(editingReportId, reportData);
-        } else {
-            result = await API.saveReport(reportData);
-        }
+        // Save report using Storage API (handles both insert and update via id field)
+        const result = Storage.saveReport(reportData);
         
         // Check if save was successful
         if (!result || !result.success) {
@@ -332,16 +327,16 @@ async function saveReport() {
 
 async function saveContactIfNew(azienda) {
     try {
-        const contacts = await API.getContacts();
-        const exists = contacts.data.some(c => c.azienda.toLowerCase() === azienda.toLowerCase());
-        
+        const contacts = Storage.getContacts();
+        const exists = contacts.some(c => c.company.toLowerCase() === azienda.toLowerCase() || c.azienda.toLowerCase() === azienda.toLowerCase());
+
         if (!exists) {
-            await API.saveContact({
-                azienda: azienda,
-                citta: '',
-                via: '',
-                referente: '',
-                telefono: ''
+            Storage.saveContact({
+                company: azienda,
+                city: '',
+                street: '',
+                person: '',
+                phone: ''
             });
         }
     } catch (error) {
