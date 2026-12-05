@@ -6,9 +6,13 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:debug": "playwright test --debug",
-    "test:update": "playwright test -u"
+    "test:update": "playwright test -u",
+    "build": "node build-bundle.js",
+    "deploy": "npx wrangler pages deploy . --project-name=orari-ts",
+    "deploy:preview": "npx wrangler pages deploy . --project-name=orari-ts --branch=preview"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1"
+    "@playwright/test": "^1.65.1",
+    "wrangler": "^3.0.0"
   }
 }

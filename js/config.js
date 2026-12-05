@@ -1,4 +1,4 @@
-const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwMjZY2BKMAxgcUITrf-BEyb3uXIjToQbTlgGRWjjxdJsse7-azQXzqLiD6IMJS7DKOqw/exec";
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxSaXufUiBRqRBUHW68erKaomLvzN8Hoxaelby4Dnq4_X3wKPsuS92Ueavor9uOYU6Xiw/exec";
 
 // Gestione universale dell'icona Cloud (Colori e Animazioni)
 function updateSyncStatus(status) {

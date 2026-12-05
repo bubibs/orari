@@ -58,7 +58,7 @@ Webapp per la gestione degli interventi lavorativi, calcolo dello stipendio e ru
 
 L'app si connette a Google Apps Script tramite l'endpoint:
 ```
-https://script.google.com/macros/s/AKfycby9VRIwDrWdPNjqw6T6FJY0c-czNPVUuVh4cg9JSfAggrN_WNHGoTqr5cCLfnBX48ZivQ/exec
+https://script.google.com/macros/s/AKfycbxSaXufUiBRqRBUHW68erKaomLvzN8Hoxaelby4Dnq4_X3wKPsuS92Ueavor9uOYU6Xiw/exec
 ```
 
 ### Impostazioni Stipendio

@@ -507,7 +507,7 @@ function ensureHeaders(sheet, headers) {
    - **Chi può accedere:** "Tutti" (importante!)
 4. Clicca su **Distribuisci**
 5. **Copia l'URL della Web App** che viene generato
-   - Sarà qualcosa come: `https://script.google.com/macros/s/AKfycby9VRIwDrWdPNjqw6T6FJY0c-czNPVUuVh4cg9JSfAggrN_WNHGoTqr5cCLfnBX48ZivQ/exec`
+   - Sarà qualcosa come: `https://script.google.com/macros/s/AKfycbxSaXufUiBRqRBUHW68erKaomLvzN8Hoxaelby4Dnq4_X3wKPsuS92Ueavor9uOYU6Xiw/exec`
 
 ## 🔗 Passo 5: Collegare la WebApp
 

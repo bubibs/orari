@@ -2263,6 +2263,9 @@ Rispondi sempre in italiano, in modo cordiale, chiaro e professionale. Se l'uten
 
     // === MODULE: APP ===
 
+
+
+
 // --- Helper: Generate Time Options ---
 const generateTimeOptions = (selected = '') => {
     let options = '<option value="" disabled selected>--:--</option>'; // Default empty

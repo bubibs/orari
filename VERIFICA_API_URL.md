@@ -5,7 +5,7 @@
 L'URL dell'API è configurato nel file `api.js` alla riga 2:
 
 ```javascript
-const API_BASE_URL = 'https://script.google.com/macros/s/AKfycby9VRIwDrWdPNjqw6T6FJY0c-czNPVUuVh4cg9JSfAggrN_WNHGoTqr5cCLfnBX48ZivQ/exec';
+const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxSaXufUiBRqRBUHW68erKaomLvzN8Hoxaelby4Dnq4_X3wKPsuS92Ueavor9uOYU6Xiw/exec';
 ```
 
 ## Come verificare se l'URL è corretto:
@@ -23,7 +23,7 @@ const API_BASE_URL = 'https://script.google.com/macros/s/AKfycby9VRIwDrWdPNjqw6T
 Apri la console del browser (F12) e incolla questo codice:
 
 ```javascript
-fetch('https://script.google.com/macros/s/AKfycby9VRIwDrWdPNjqw6T6FJY0c-czNPVUuVh4cg9JSfAggrN_WNHGoTqr5cCLfnBX48ZivQ/exec?action=ping')
+fetch('https://script.google.com/macros/s/AKfycbxSaXufUiBRqRBUHW68erKaomLvzN8Hoxaelby4Dnq4_X3wKPsuS92Ueavor9uOYU6Xiw/exec?action=ping')
   .then(r => r.json())
   .then(d => console.log('✅ URL funziona:', d))
   .catch(e => console.error('❌ URL non funziona:', e));

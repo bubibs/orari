@@ -1,7 +1,7 @@
 import { Auth } from './js/auth.js';
 
 export const API = {
-    DEFAULT_ENDPOINT: 'https://script.google.com/macros/s/AKfycbypX8DXc9dVSi9aZJ5ZIiNNLt2k4wJQJMyFep33USsCQixj0zFyfbzIOQNdnJIFoGbJGA/exec',
+    DEFAULT_ENDPOINT: 'https://script.google.com/macros/s/AKfycbxSaXufUiBRqRBUHW68erKaomLvzN8Hoxaelby4Dnq4_X3wKPsuS92Ueavor9uOYU6Xiw/exec',
 
     get ENDPOINT() {
         const user = Auth.getCurrentUser();
