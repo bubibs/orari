@@ -29,11 +29,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function loadContacts() {
     const contactsList = document.getElementById('contactsList');
-    
+
     try {
-        const result = await API.getContacts();
-        const contacts = result.data || [];
-        
+        const contacts = Storage.getContacts();
+
         if (contacts.length === 0) {
             contactsList.innerHTML = '<p style="color: #666;">Nessun contatto salvato</p>';
             return;
@@ -68,13 +67,13 @@ async function loadContacts() {
 
 async function loadContact(id) {
     try {
-        const result = await API.getContacts();
-        if (!result || !result.success || !result.data) {
+        const contacts = Storage.getContacts();
+        if (!contacts || contacts.length === 0) {
             showNotification('Errore nel caricamento dei contatti', 'error');
             return;
         }
         
-        const contact = result.data.find(c => String(c.id) === String(id));
+        const contact = contacts.find(c => String(c.id) === String(id));
         
         if (contact) {
             document.getElementById('azienda').value = contact.azienda || '';
@@ -139,9 +138,10 @@ async function saveContact() {
     try {
         let result;
         if (editingContactId) {
-            result = await API.updateContact(editingContactId, contactData);
+            contactData.id = editingContactId;
+            result = Storage.saveContact(contactData);
         } else {
-            result = await API.saveContact(contactData);
+            result = Storage.saveContact(contactData);
         }
         
         if (!result || !result.success) {
@@ -209,7 +209,7 @@ async function deleteContact(id) {
     }
     
     try {
-        const result = await API.deleteContact(id);
+        const result = Storage.deleteContact(id);
         if (result.success) {
             showNotification('Contatto eliminato', 'success');
             await loadContacts();

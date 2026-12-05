@@ -34,11 +34,10 @@ async function loadSettings() {
     try {
         const month = parseInt(document.getElementById('settingsMonth').value);
         const year = parseInt(document.getElementById('settingsYear').value);
-        
+
         // Get settings for this month/year
-        const settingsResult = await API.getSettingsMensili(month, year);
-        const settings = settingsResult.data || {};
-        
+        const settings = Storage.getSettingsMensili(month, year) || {};
+
         // Fill form with settings
         document.getElementById('pagaBase').value = settings.pagaBase || 2000;
         document.getElementById('pagaOraria').value = settings.pagaOraria || 12.5;
@@ -92,8 +91,8 @@ async function saveSettings() {
     };
     
     try {
-        const result = await API.saveSettingsMensili(month, year, settings);
-        
+        const result = Storage.saveSettingsMensili(month, year, settings);
+
         if (!result || !result.success) {
             throw new Error(result?.error || 'Errore nel salvataggio');
         }

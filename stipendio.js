@@ -99,22 +99,32 @@ async function loadAnnualData() {
         let totalNetto = 0;
         
         for (let month = 1; month <= 12; month++) {
-            const result = await API.getSalaryData(month, year);
-            if (result.success && result.data) {
-                const data = result.data;
-                const reportsResult = await API.getReports({ month: month, year: year });
-                const reports = reportsResult.data || [];
-                
-                // Get settings for this month/year (use settings from reports if available)
-                let effectiveSettings = {};
-                if (reports.length > 0 && reports[0].settingsSnapshot) {
-                    // Use settings from the first report (they represent the settings used when the report was saved)
-                    effectiveSettings = reports[0].settingsSnapshot;
-                } else {
-                    // Get current settings for this month/year
-                    const settingsResult = await API.getSettingsMensili(month, year);
-                    effectiveSettings = settingsResult.data || {};
-                }
+            // Filter reports for this month/year from local storage
+            const monthStr = String(month).padStart(2, '0');
+            const yearStr = String(year);
+            const allReports = Storage.getReports();
+            const reports = allReports.filter(r => {
+                const date = r.date || r.data;
+                return date && date.startsWith(`${yearStr}-${monthStr}`);
+            });
+
+            // Calculate data from reports
+            let oreStraordinarie = 0;
+            reports.forEach(r => {
+                oreStraordinarie += parseFloat(r.oreStraordinarie || r.overtime || r.overtime25 || r.overtime50 || 0);
+            });
+
+            const data = { oreStraordinarie };
+
+            // Get settings for this month/year (use settings from reports if available)
+            let effectiveSettings = {};
+            if (reports.length > 0 && reports[0].settingsSnapshot) {
+                // Use settings from the first report (they represent the settings used when the report was saved)
+                effectiveSettings = reports[0].settingsSnapshot;
+            } else {
+                // Get current settings for this month/year
+                effectiveSettings = Storage.getSettingsMensili(month, year) || {};
+            }
                 
                 const pagaBase = parseFloat(effectiveSettings.pagaBase) || 2000;
                 const pagaOraria = parseFloat(effectiveSettings.pagaOraria) || 12.5;
@@ -145,25 +155,19 @@ async function loadAnnualData() {
                 const valoreIndennitaPernottamento = giorniPernottamento * indennitaPernottamento;
                 const valoreIndennitaEstero = giorniEstero * indennitaEstero;
                 
-                const lordo = pagaBase + valoreStraordinarie + valoreIndennitaRientro + 
+                const lordo = pagaBase + valoreStraordinarie + valoreIndennitaRientro +
                               valoreIndennitaPernottamento + valoreIndennitaEstero;
-                
+
                 // Net calculation according to CCNL Metalmeccanici
                 const nettoCalcolo = calculateNettoCCNL(lordo);
                 const netto = nettoCalcolo.netto;
-                
+
                 const monthNames = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
                 months.push(monthNames[month - 1]);
                 lordoData.push(Math.round(lordo * 100) / 100);
                 nettoData.push(Math.round(netto * 100) / 100);
                 totalLordo += lordo;
                 totalNetto += netto;
-            } else {
-                const monthNames = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
-                months.push(monthNames[month - 1]);
-                lordoData.push(0);
-                nettoData.push(0);
-            }
         }
         
         // Draw chart - wait a bit for canvas to be ready and ensure it's visible
@@ -377,26 +381,73 @@ async function loadSalaryData() {
     const month = parseInt(document.getElementById('monthSelect').value);
     const year = parseInt(document.getElementById('yearSelect').value);
     const summaryDiv = document.getElementById('salarySummary');
-    
+
     summaryDiv.innerHTML = '<p>Caricamento dati...</p>';
-    
+
     try {
-        const result = await API.getSalaryData(month, year);
-        if (!result.success) {
-            throw new Error(result.error || 'Errore nel caricamento');
-        }
-        const data = result.data;
-        
+        // Get reports for this month/year from local storage
+        const monthStr = String(month).padStart(2, '0');
+        const yearStr = String(year);
+        const allReports = Storage.getReports();
+        const reports = allReports.filter(r => {
+            const date = r.date || r.data;
+            return date && date.startsWith(`${yearStr}-${monthStr}`);
+        });
+
+        // Calculate data from reports
+        let oreStraordinarie = 0;
+        let giorniLavorati = 0;
+        let giorniTrasferta = 0;
+        let giorniAssenza = 0;
+        let oreSede = 0;
+        let oreTrasfertaRientro = 0;
+        let oreTrasfertaPernottamento = 0;
+        let oreTrasfertaEstero = 0;
+
+        reports.forEach(r => {
+            const oreTotali = parseFloat(r.oreTotali || r.totalHours || 0);
+            const oreStraord = parseFloat(r.oreStraordinarie || r.overtime || r.overtime25 || r.overtime50 || 0);
+            oreStraordinarie += oreStraord;
+
+            if (r.assenza) {
+                giorniAssenza++;
+            } else {
+                giorniLavorati++;
+                if (r.tipoLavoro === 'in sede' || r.type === 'sede') {
+                    oreSede += oreTotali;
+                } else if (r.tipoLavoro === 'trasferta con rientro' || r.type === 'trasferta_rientro') {
+                    oreTrasfertaRientro += oreTotali;
+                    giorniTrasferta++;
+                } else if (r.tipoLavoro === 'trasferta con pernottamento' || r.type === 'trasferta_notte') {
+                    oreTrasfertaPernottamento += oreTotali;
+                    giorniTrasferta++;
+                } else if (r.tipoLavoro === 'trasferta estero' || r.type === 'trasferta_estero') {
+                    oreTrasfertaEstero += oreTotali;
+                    giorniTrasferta++;
+                }
+            }
+        });
+
+        const data = {
+            giorniLavorati,
+            giorniTrasferta,
+            giorniAssenza,
+            oreSede,
+            oreTrasfertaRientro,
+            oreTrasfertaPernottamento,
+            oreTrasfertaEstero,
+            oreStraordinarie
+        };
+
         // Get settings for this month/year
-        const settingsResult = await API.getSettingsMensili(month, year);
-        const settings = settingsResult.data || {};
-        
+        const settings = Storage.getSettingsMensili(month, year) || {};
+
         // Calculate salary
-        const calcolo = await calculateSalary(data, settings);
-        
+        const calcolo = await calculateSalary(data, settings, reports);
+
         // Display summary
         displaySalarySummary(data, calcolo);
-        
+
     } catch (error) {
         console.error('Error loading salary data:', error);
         summaryDiv.innerHTML = '<p style="color: var(--error-color);">Errore nel caricamento dei dati: ' + error.message + '</p>';
@@ -462,7 +513,7 @@ function calculateNettoCCNL(lordoMensile) {
     };
 }
 
-async function calculateSalary(data, settings) {
+async function calculateSalary(data, settings, reports = []) {
     const {
         giorniLavorati,
         giorniTrasferta,
@@ -473,13 +524,7 @@ async function calculateSalary(data, settings) {
         oreTrasfertaEstero,
         oreStraordinarie
     } = data;
-    
-    // Get reports to count travel days accurately
-    const month = parseInt(document.getElementById('monthSelect').value);
-    const year = parseInt(document.getElementById('yearSelect').value);
-    const reportsResult = await API.getReports({ month: month, year: year });
-    const reports = reportsResult.data || [];
-    
+
     // Get settings for this month/year (use settings from reports if available, otherwise current month settings)
     let effectiveSettings = settings;
     if (reports.length > 0 && reports[0].settingsSnapshot) {
@@ -487,8 +532,9 @@ async function calculateSalary(data, settings) {
         effectiveSettings = reports[0].settingsSnapshot;
     } else {
         // Get current settings for this month/year
-        const settingsResult = await API.getSettingsMensili(month, year);
-        effectiveSettings = settingsResult.data || settings;
+        const month = parseInt(document.getElementById('monthSelect').value);
+        const year = parseInt(document.getElementById('yearSelect').value);
+        effectiveSettings = Storage.getSettingsMensili(month, year) || settings;
     }
     
     // Use effective settings
