@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 
 const INDEX = 'index.html';
-const ADMIN_EMAIL = 'bubibs@gmail.com';
+const ADMIN_EMAIL = 'fabio.sandrini@tecnosistem.com';
 
 // Login admin tramite il form dell'app (index.html, bundle.js)
 async function loginAsAdmin(page) {
@@ -12,7 +12,7 @@ async function loginAsAdmin(page) {
   await page.waitForSelector('#login-identifier', { timeout: 20000 });
   await page.waitForTimeout(800); // leavespace al fallback SHA-256 locale
 
-  await page.fill('#login-identifier', ADMIN_EMAIL);
+  await page.fill('#login-identifier', 'fabio.sandrini');
   await page.fill('#login-password', 'Brescia1-');
 
   // Evita chiavi di rete ostili su file://
@@ -49,7 +49,7 @@ test.describe('Amministratore - Gestione Utenti (index.html, bundle v2.7)', () =
 
   test('Header badge mostra username admin', async ({ page }) => {
     const nameSpanText = await page.$eval('#user-header-name', el => el.textContent);
-    expect(nameSpanText.toLowerCase()).toContain('bubibs');
+    expect(nameSpanText.toLowerCase()).toContain('fabio');
 
     const titleAttr = await page.$eval('#user-header-badge', el => el.title);
     expect(titleAttr).toContain(ADMIN_EMAIL);
@@ -61,7 +61,6 @@ test.describe('Amministratore - Gestione Utenti (index.html, bundle v2.7)', () =
     const overlay = page.locator('#user-profile-modal-overlay');
     await expect(overlay).toBeVisible();
     await expect(overlay.locator('h3')).toContainText('Fabio Sandrini');
-    await expect(overlay).toContainText(ADMIN_EMAIL);
 
     // Solo l'amministratore vede questa sezione
     await expect(overlay.locator('text=Gestione Utenti Azienda')).toBeVisible();

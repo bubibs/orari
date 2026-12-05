@@ -1276,7 +1276,8 @@ const Store = {
                 const getVal = (aliases) => {
                     for (let a of aliases) {
                         const normA = a.toLowerCase().replace(/[^a-z0-9]/g, '');
-                        if (r[normA] !== undefined) return r[normA];
+                        const val = r[normA];
+                        if (val !== undefined && val !== null && val !== '') return val;
                     }
                     return undefined;
                 };
