@@ -1,55 +1,80 @@
 // Storico page functionality
 document.addEventListener('DOMContentLoaded', async () => {
-    // Load reports
+    // Load reports using Storage API
     await loadReports();
 });
 
+// Helper to get field value supporting both naming conventions (legacy and new)
+function getField(report, ...aliases) {
+    for (const a of aliases) {
+        if (report[a] !== undefined && report[a] !== null && report[a] !== '') {
+            return report[a];
+        }
+    }
+    return null;
+}
+
 async function loadReports() {
     const reportsList = document.getElementById('reportsList');
-    
+
     try {
-        const result = await API.getReports();
-        const reports = result.data || [];
-        
+        const reports = Storage.getReports();
+
         if (reports.length === 0) {
             reportsList.innerHTML = '<p style="color: #666;">Nessun report salvato</p>';
             return;
         }
-        
+
         // Sort by date (most recent first)
         reports.sort((a, b) => {
-            const dateA = new Date(a.data || a.createdAt);
-            const dateB = new Date(b.data || b.createdAt);
+            const dateA = new Date(getField(a, 'date', 'data', 'createdAt') || 0);
+            const dateB = new Date(getField(b, 'date', 'data', 'createdAt') || 0);
             return dateB - dateA;
         });
-        
+
         reportsList.innerHTML = reports.map(report => {
+            // Get date supporting both 'data' (legacy) and 'date' (new)
+            const rawDate = getField(report, 'data', 'date');
             let date;
-            if (report.data && report.data.includes('-')) {
-                const [y, m, d] = report.data.split('-').map(Number);
+            if (rawDate && rawDate.includes('-')) {
+                const [y, m, d] = rawDate.split('-').map(Number);
                 date = new Date(y, m - 1, d);
             } else {
-                date = new Date(report.data || report.createdAt);
+                date = new Date(rawDate || report.createdAt || 0);
             }
             const formattedDate = date.toLocaleDateString('it-IT', {
                 day: '2-digit',
                 month: '2-digit',
                 year: 'numeric'
             });
-            
+
+            // Get field values with both naming conventions
+            const tipoLavoro = getField(report, 'tipoLavoro', 'type');
+            const assenza = getField(report, 'assenza', 'absence');
+            const oraInizio = getField(report, 'oraInizio', 'startTime');
+            const oraFine = getField(report, 'oraFine', 'endTime');
+            const oreTotali = getField(report, 'oreTotali', 'totalHours');
+            const oreStraordinarie = getField(report, 'oreStraordinarie', 'overtime', 'overtime25', 'overtime50');
+            const luogoIntervento = getField(report, 'luogoIntervento', 'location');
+            const note = getField(report, 'note', 'notes');
+
             const tipoLavoroLabels = {
                 'in sede': 'In sede',
+                'sede': 'In sede',
                 'trasferta con rientro': 'Trasferta con rientro',
+                'trasferta_rientro': 'Trasferta con rientro',
                 'trasferta con pernottamento': 'Trasferta con pernottamento',
-                'trasferta estero': 'Trasferta estero'
+                'trasferta_notte': 'Trasferta con pernottamento',
+                'trasferta estero': 'Trasferta estero',
+                'trasferta_estero': 'Trasferta estero'
             };
-            
+
             const assenzaLabels = {
                 'ferie': 'Ferie',
                 'malattia': 'Malattia',
                 'permesso': 'Permesso'
             };
-            
+
             return `
                 <div class="list-item">
                     <div class="list-item-header">
@@ -60,20 +85,19 @@ async function loadReports() {
                         </div>
                     </div>
                     <div class="list-item-details">
-                        ${report.assenza ? 
-                            `<strong>Assenza:</strong> ${assenzaLabels[report.assenza] || report.assenza}<br>` :
-                            `<strong>Tipo lavoro:</strong> ${tipoLavoroLabels[report.tipoLavoro] || report.tipoLavoro}<br>
-                             <strong>Orario:</strong> ${report.oraInizio || ''} - ${report.oraFine || ''}<br>
-                             <strong>Ore totali:</strong> ${report.oreTotali || 0}h<br>
-                             ${report.oreStraordinarie > 0 ? `<strong>Ore straordinarie:</strong> ${report.oreStraordinarie}h<br>` : ''}`
-                        }
-                        ${report.luogoIntervento ? `<strong>Luogo:</strong> ${report.luogoIntervento}<br>` : ''}
-                        ${report.note ? `<strong>Note:</strong> ${report.note}` : ''}
+                        ${assenza ?
+                            `<strong>Assenza:</strong> ${assenzaLabels[assenza] || assenza}<br>` :
+                            `<strong>Tipo lavoro:</strong> ${tipoLavoroLabels[tipoLavoro] || tipoLavoro}<br>
+                             <strong>Orario:</strong> ${oraInizio || ''} - ${oraFine || ''}<br>
+                             <strong>Ore totali:</strong> ${oreTotali || 0}h<br>
+                             ${oreStraordinarie > 0 ? `<strong>Ore straordinarie:</strong> ${oreStraordinarie}h<br>` : ''}`}
+                        ${luogoIntervento ? `<strong>Luogo:</strong> ${luogoIntervento}<br>` : ''}
+                        ${note ? `<strong>Note:</strong> ${note}` : ''}
                     </div>
                 </div>
             `;
         }).join('');
-        
+
     } catch (error) {
         reportsList.innerHTML = '<p style="color: var(--error-color);">Errore nel caricamento dei report</p>';
     }
@@ -87,9 +111,9 @@ async function deleteReport(id) {
     if (!confirm('Sei sicuro di voler eliminare questo report?')) {
         return;
     }
-    
+
     try {
-        const result = await API.deleteReport(id);
+        const result = Storage.deleteReport(id);
         if (result.success) {
             showNotification('Report eliminato', 'success');
             await loadReports();
@@ -108,7 +132,7 @@ function showNotification(message, type = 'success') {
     notification.className = `notification ${type}`;
     notification.textContent = message;
     document.body.appendChild(notification);
-    
+
     setTimeout(() => {
         notification.remove();
     }, 3000);
@@ -117,4 +141,3 @@ function showNotification(message, type = 'success') {
 // Make functions global for onclick handlers
 window.editReport = editReport;
 window.deleteReport = deleteReport;
-
