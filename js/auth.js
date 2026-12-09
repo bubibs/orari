@@ -294,11 +294,34 @@ export const Auth = {
         }
 
         // Un account senza password non puo' mai entrare: la password
-        // valida viene sincronizzata dal cloud (mergeCloudUsers). Se il
-        // cloud non e' raggiungibile, il login resta bloccato finche' la
-        // sincronizzazione non riesce.
+        // valida viene sincronizzata dal cloud (mergeCloudUsers). Il
+        // segnaposto creato da init() esiste sempre in locale, quindi
+        // un utente senza password in locale puo' avere l'hash sul
+        // cloud: prima di bloccare il login, prova a sincronizzare
+        // dal cloud e rileggi l'utente locale. Se il cloud non e'
+        // raggiungibile o non restituisce hash, il login resta
+        // bloccato finche' la sincronizzazione non riesce. La password
+        // locale esistente non viene mai sovrascritta (mergeCloudUsers).
         if (!user.passwordHash) {
-            return { success: false, error: 'Per questo account non e ancora disponibile una password valida su questo dispositivo. Controlla la connessione internet e riprova: la password viene sincronizzata dal cloud.' };
+            if (window.API && typeof window.API.fetchUsers === 'function') {
+                try {
+                    const cloudUsers = await window.API.fetchUsers();
+                    if (cloudUsers && cloudUsers.length > 0) {
+                        this.mergeCloudUsers(cloudUsers);
+                        users = this.getUsers();
+                        user = users.find(u =>
+                            (u.username && u.username.toLowerCase() === idClean) ||
+                            (u.email && u.email.toLowerCase() === idClean) ||
+                            (u.isPrimary && this.isAdminIdentifier(idClean))
+                        );
+                    }
+                } catch (err) {
+                    console.warn('Verifica utenti cloud durante login:', err);
+                }
+            }
+            if (!user || !user.passwordHash) {
+                return { success: false, error: 'Per questo account non e ancora disponibile una password valida su questo dispositivo. Controlla la connessione internet e riprova: la password viene sincronizzata dal cloud.' };
+            }
         }
 
         const inputHash = await this.hashPassword(password);
