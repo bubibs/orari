@@ -75,11 +75,14 @@ export const Auth = {
         return result;
     },
 
-    // Inizializza archivio utenti e utente primario predefinito (Fabio Sandrini: bubibs@gmail.com / Brescia1-)
+    // Inizializza l'archivio utenti e l'utente principale (Fabio Sandrini).
+    // SICUREZZA: qui non esiste piu' alcuna password predefinita e la
+    // password salvata non viene mai sovrascritta: l'hash valido arriva
+    // dal cloud (vedi mergeCloudUsers) oppure viene impostato
+    // dall'amministratore con "Cambia password" / reset admin.
     // Nota: admin può accedere con username 'fabio.sandrini' o email 'fabio.sandrini@tecnosistem.com' (o legacy 'bubibs'/'bubibs@gmail.com')
     async init() {
         let users = this.getUsers();
-        const primaryHash = await this.hashPassword('Brescia1-');
 
         let primaryUser = users.find(u => u.isPrimary || u.id === 'fabio_sandrini' || u.username === 'fabio.sandrini' || u.email === 'fabio.sandrini@tecnosistem.com');
 
@@ -89,21 +92,20 @@ export const Auth = {
                 name: 'Fabio Sandrini',
                 username: 'fabio.sandrini',
                 email: 'fabio.sandrini@tecnosistem.com',
-                phone: '3331234567',
-                passwordHash: primaryHash,
+                phone: '',
+                passwordHash: '',
+                needsPasswordSetup: true,
                 isPrimary: true,
                 cloudUrl: '',
                 createdAt: new Date().toISOString()
             };
             users.unshift(primaryUser);
         } else {
-            // Aggiorna credenziali per l'utente principale
+            // Aggiorna solo i dati anagrafici dell'utente principale (mai la password).
             primaryUser.id = 'fabio_sandrini';
             primaryUser.name = 'Fabio Sandrini';
             primaryUser.username = 'fabio.sandrini';
             primaryUser.email = 'fabio.sandrini@tecnosistem.com';
-            if (!primaryUser.phone) primaryUser.phone = '3331234567';
-            primaryUser.passwordHash = primaryHash;
             primaryUser.isPrimary = true;
         }
 
@@ -158,10 +160,44 @@ export const Auth = {
             const uemail = String(cu.email || '').trim().toLowerCase();
             const uid = String(cu.id || ('user_' + uname));
 
-            // Non sovrascrivere l'utente principale (solo Fabio Sandrini)
-            if (uemail === 'fabio.sandrini@tecnosistem.com' || uname === 'fabio.sandrini' || uname === 'fabio.sandrin' ||
-                uemail === 'bubibs@gmail.com' || uname === 'bubibs' || uname === 'bubib') {
-                console.log('[mergeCloudUsers] Skipping admin user:', uname || uemail);
+            // Utente principale (admin): la riga sul cloud e' la fonte di verita'
+            // per la password. Viene importata SOLO se in locale non esiste gia'
+            // un utente principale con una password impostata: la password locale
+            // esistente non viene mai sovrascritta dal cloud. Cosi' un nuovo
+            // dispositivo puo' recuperare la password reale dal cloud senza che
+            // nel codice esista piu' alcuna password predefinita.
+            const isAdminUser = uemail === 'fabio.sandrini@tecnosistem.com' || uname === 'fabio.sandrini' || uname === 'fabio.sandrin' ||
+                uemail === 'bubibs@gmail.com' || uname === 'bubibs' || uname === 'bubib' ||
+                cu.isPrimary === true || cu.isprimary === true;
+            if (isAdminUser) {
+                const localPrimary = localUsers.find(u => u.isPrimary);
+                if (localPrimary && localPrimary.passwordHash) {
+                    console.log('[mergeCloudUsers] Skipping admin user (password locale gia impostata):', uname || uemail);
+                    return;
+                }
+                const cloudHash = cu.passwordhash || cu.passwordHash || '';
+                if (!cloudHash) {
+                    console.log('[mergeCloudUsers] Skipping admin user (nessuna password sul cloud):', uname || uemail);
+                    return;
+                }
+                // Se in locale c'era solo un segnaposto senza password con un id
+                // diverso, rimuovilo: deve restare un solo utente principale.
+                if (localPrimary && String(localPrimary.id) !== String(cu.id || 'fabio_sandrini')) {
+                    map.delete(String(localPrimary.id || localPrimary.username));
+                }
+                const primaryId = String(cu.id || 'fabio_sandrini');
+                map.set(primaryId, {
+                    id: primaryId,
+                    name: cu.name || 'Fabio Sandrini',
+                    username: uname || 'fabio.sandrini',
+                    email: uemail || 'fabio.sandrini@tecnosistem.com',
+                    phone: cu.phone || '',
+                    passwordHash: cloudHash,
+                    isPrimary: true,
+                    cloudUrl: cu.cloudurl || cu.cloudUrl || '',
+                    createdAt: cu.createdat || cu.createdAt || new Date().toISOString()
+                });
+                console.log('[mergeCloudUsers] Imported admin user from cloud:', uname || uemail);
                 return;
             }
 
@@ -255,6 +291,14 @@ export const Auth = {
 
         if (!user) {
             return { success: false, error: 'Utente non trovato. Controlla i dati o registrati come nuovo utente.' };
+        }
+
+        // Un account senza password non puo' mai entrare: la password
+        // valida viene sincronizzata dal cloud (mergeCloudUsers). Se il
+        // cloud non e' raggiungibile, il login resta bloccato finche' la
+        // sincronizzazione non riesce.
+        if (!user.passwordHash) {
+            return { success: false, error: 'Per questo account non e ancora disponibile una password valida su questo dispositivo. Controlla la connessione internet e riprova: la password viene sincronizzata dal cloud.' };
         }
 
         const inputHash = await this.hashPassword(password);
@@ -763,21 +807,26 @@ export const Auth = {
             }
         }
 
-        // Assicura che l'utente principale sia sempre presente
+        // Assicura che l'utente principale sia sempre presente.
+        // SICUREZZA: viene creato solo un segnaposto SENZA password: la
+        // password valida arriva dal cloud (mergeCloudUsers) oppure va
+        // impostata dall'amministratore con "Cambia password" / reset admin.
+        // Non esiste piu' alcuna password predefinita nel codice.
         const primaryUser = users.find(u => u.isPrimary);
         if (!primaryUser) {
-            const defaultPrimary = {
+            const placeholderPrimary = {
                 id: 'fabio_sandrini',
                 name: 'Fabio Sandrini',
                 username: 'fabio.sandrini',
                 email: 'fabio.sandrini@tecnosistem.com',
-                phone: '3331234567',
-                passwordHash: await this.hashPassword('Brescia1-'),
+                phone: '',
+                passwordHash: '',
+                needsPasswordSetup: true,
                 isPrimary: true,
                 cloudUrl: '',
                 createdAt: new Date().toISOString()
             };
-            users.unshift(defaultPrimary);
+            users.unshift(placeholderPrimary);
             this.saveUsers(users);
         }
 
