@@ -5,3 +5,4 @@ test-results/
 .backups/
 *.log
 .DS_Store
+debug_cloud.json

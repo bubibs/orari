@@ -13,7 +13,11 @@ async function loginAsAdmin(page) {
   await page.waitForTimeout(800); // leavespace al fallback SHA-256 locale
 
   await page.fill('#login-identifier', 'fabio.sandrini');
-  await page.fill('#login-password', 'Brescia1-');
+  // La password admin di test arriva da variabile d'ambiente e non e'
+  // mai scritta nel codice (vedi PR fix/sicurezza-critica).
+  const adminPassword = process.env.ORARI_TEST_ADMIN_PASSWORD;
+  if (!adminPassword) throw new Error('Imposta ORARI_TEST_ADMIN_PASSWORD con la password admin di test.');
+  await page.fill('#login-password', adminPassword);
 
   // Evita chiavi di rete ostili su file://
   await page.evaluate(() => {

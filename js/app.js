@@ -2692,7 +2692,7 @@ ${emailBody}`
     }
 
     async adminResetUserPassword(userId, userName) {
-        const newPwd = prompt(`Inserisci la nuova password per "${userName}":`, "Brescia1-");
+        const newPwd = prompt(`Inserisci la nuova password per "${userName}":`);
         if (!newPwd) return;
 
         const users = Auth.getUsers();
